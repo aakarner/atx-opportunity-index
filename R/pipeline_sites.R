@@ -50,7 +50,7 @@ site_crash_burden <- function(sites, crashes, city_footprint, spec) {
   dplyr::left_join(data.frame(site_id = sites$site_id), result, by = "site_id", relationship = "one-to-one")
 }
 
-build_site_profiles <- function(sites, tracts, access, school_zones, flood_union, crashes, crash_spec, city_boundary) {
+build_site_profiles <- function(sites, tracts, access, school_zones, crashes, crash_spec, city_boundary, spatial_crs) {
   hits <- sf::st_intersects(sf::st_transform(sites, sf::st_crs(tracts)), tracts)
   # Inputs outside the City reporting footprint are a scope error, not zero access.
   if (any(lengths(hits) == 0)) stop("Sites outside the reporting footprint: ", paste(sites$site_id[lengths(hits) == 0], collapse = ", "))
@@ -63,11 +63,7 @@ build_site_profiles <- function(sites, tracts, access, school_zones, flood_union
     names(x)[-1] <- paste0("school_", level, "_", names(x)[-1])
     result <- dplyr::left_join(result, x, by = "site_id", relationship = "one-to-one")
   }
-  flood_hits <- lengths(sf::st_intersects(sf::st_transform(sites, sf::st_crs(flood_union)), flood_union)) > 0
-  result$fema_point_intersects <- flood_hits
-  result$flood_screen <- ifelse(flood_hits, "Mapped overlap: site review needed",
-                               "No mapped point overlap; flood risk not ruled out")
-  footprint <- sf::st_geometry(sf::st_transform(city_boundary, sf::st_crs(flood_union)))
+  footprint <- sf::st_geometry(sf::st_transform(city_boundary, spatial_crs))
   if (length(footprint) > 1L) footprint <- sf::st_union(footprint)
   result <- dplyr::left_join(result, site_crash_burden(sites, crashes, footprint, crash_spec),
                             by = "site_id", relationship = "one-to-one")

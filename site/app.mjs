@@ -1,5 +1,4 @@
 import {indexBurdens,assessBurden,burdenStyle,burdenColor,burdenLegend,burdenMeasures,burdenComponentLabels,burdenProfile,tractShareLabels,tractBurdenValue,tractBurdenLegend,tractBurdenProfile} from './combined-burdens.mjs';
-import {indexFlood,floodProfile,floodColors} from './flood-eligibility.mjs';
 import {medianScore,scoreGroup,scoreGroups,thresholdFlags} from './score-comparison.mjs';
 import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels} from './combined-benefits.mjs';
 import {finite, locate, candidates, escapeHTML as esc} from './logic.mjs';
@@ -12,8 +11,7 @@ const $=id=>document.getElementById(id), fmt=(v,d=0)=>finite(v)?v.toLocaleString
 const mapViews=['benefits','burdens','combined'];
 let map, metadata, tracts, city, hexes, tractLayer, hexLayer, selected, controller, searchSequence=0;
 let dimension=mapViews.includes(location.hash.slice(1))?location.hash.slice(1):'benefits';
-let floodIndex, excludedLayer, floodplainLayer, thresholdLayer;
-const floodplainColor='#1673b8';
+let thresholdLayer;
 let burdenMeasure='combined', burdenIndex, burdenAssessments=new Map();
 const burdenOptions={quarterMile:false,trafficSensitivity:false};
 const medians={benefit:null,burden:null}, customCuts={benefit:null,burden:null};
@@ -76,7 +74,7 @@ function values(row,isHex,point=null,comparisonId=row?.id){
  const benefits=exploring?access+(score?`<details><summary>Combined score · ${benefitData.spec.defaults[selection.mode]} min destinations</summary>${score}</details>`:''):
    `${score}<details><summary>Destination and school detail</summary>${access}</details>`;
  const comparison=dimension==='combined'&&comparisonId?`<section class="metric-block" id="score-comparison" data-id="${esc(comparisonId)}">${comparisonProfile(comparisonId)}</section>`:'';
- return `${floodProfile(floodIndex,row?.id,isHex,point)}${comparison}${dimension==='burdens'?burden+'<details><summary>Benefits at this location</summary>'+benefits+'</details>':benefits+burden}
+ return `${comparison}${dimension==='burdens'?burden+'<details><summary>Benefits at this location</summary>'+benefits+'</details>':benefits+burden}
  <details><summary>Additional source context</summary><dl class="components"><div><dt>Cancer-weighted concentration</dt><dd>${fmt(row?.rsei_cancer,1)}</dd></div><div><dt>Noncancer-weighted concentration</dt><dd>${fmt(row?.rsei_noncancer,1)}</dd></div><div><dt>RSEI model coverage</dt><dd>${finite(row?.rsei_coverage)?fmt(row.rsei_coverage*100,1)+'%':'Unavailable'}</dd></div></dl><p>Cancer and noncancer measures are separate diagnostics; do not add them to the total. No health or safety determination is made.</p><p>Access method: ${esc(row?.access_method||'Unavailable')}. RSEI: area-weighted ${isHex?'full hexagon':'city-clipped tract'} mean from the native EPA grid.</p><p>2023 jobs · June 2026 routing/transit snapshot · July 13 morning departures · 2022 RSEI v2.3.12. Values are rounded for display; flags use full precision.</p></details><button class="print">Print location profile</button>`;
 }
 function enablePrint(){ $('profile').querySelector('.print')?.addEventListener('click',()=>window.print());}
@@ -102,8 +100,6 @@ function showTract(feature,latlng){
  if(window.innerWidth<=1000)$('profile').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function style(row){
- const floodRow=floodIndex?.rows.get(row.id);
- if(floodRow?.excluded)return {fillColor:floodColors.ineligible,fillOpacity:.9,color:'#142534',weight:1.5};
  if(dimension==='combined')return {fillColor:scoreGroups[groupFor(row.id)].color,fillOpacity:.82,color:'#fff',weight:.6,dashArray:null};
  if(dimension==='benefits' && combinedView()){
    const tract=tractAssessments.has(row.id);
@@ -145,14 +141,13 @@ function renderComparison(){
  $('legend-rule').textContent=selection.profile==='general'?'Choose a housing profile to compare scores. The general basket shows destination counts.':
    medians.benefit===null?'A benefit score requires a positive weight for at least one applicable domain.':
    `Each slider starts at the median across ${units} with an available score. Scores at or above the breakpoint are high.`;
- $('map-count').textContent=`${fmt(geography.size-counts.incomplete)} of ${fmt(geography.size)} ${units} have both scores.`+(isHex?' Counts include flood exclusions.':' Each tract mean uses the residents with data for that score.');
+ $('map-count').textContent=`${fmt(geography.size-counts.incomplete)} of ${fmt(geography.size)} ${units} have both scores.`+(isHex?'':' Each tract mean uses the residents with data for that score.');
 }
 function applyBreakpoints(){
  renderComparison();
  const layerGroup=$('hex-mode').checked?hexLayer:tractLayer;
  layerGroup.eachLayer(layer=>{
    const id=layer.feature.properties.id;
-   if(floodIndex.rows.get(id)?.excluded)return;
    const color=scoreGroups[groupFor(id)].color;
    if(layer.options.fillColor!==color)layer.setStyle({fillColor:color});
  });
@@ -217,8 +212,6 @@ function renderMap(){
    $('legend').innerHTML=entries.map(([c,l])=>`<div class="legend-row"><span class="swatch" style="background:${c}"></span>${esc(l)}</div>`).join('');
    $('map-count').textContent=$('hex-mode').checked?'H8 routing origins':'Resident-weighted tract averages · covered area';
  }
- $('legend').insertAdjacentHTML('beforeend',`<div class="legend-row"><span class="swatch" style="background:${floodColors.ineligible}"></span>Flood exclusion · overrides map color</div>`);
- if($('floodplain-overlay').checked)$('legend').insertAdjacentHTML('beforeend',`<div class="legend-row"><span class="swatch" style="background:${floodplainColor}"></span>Actual floodplain · within study hexes</div>`);
  if(compare && isHex && $('threshold-flags').checked){
    thresholdLayer.clearLayers();
    hexLayer.eachLayer(({feature})=>{
@@ -228,10 +221,9 @@ function renderMap(){
    $('legend').insertAdjacentHTML('beforeend',`<div class="legend-row"><span class="swatch threshold-swatch" aria-hidden="true"></span>${fmt(thresholdLayer.getLayers().length)} hexagons with threshold flags</div>
      <p class="small">A dashed outline marks a missed benefit minimum, at least two high burden components, or both. Select a hexagon for details.</p>`);
  }else if(map.hasLayer(thresholdLayer))map.removeLayer(thresholdLayer);
- tractLayer.setStyle(f=>style(f.properties));hexLayer.setStyle(f=>({...style(f.properties),fillOpacity:floodIndex.rows.get(f.properties.id)?.excluded ? .9 : .88}));
+ tractLayer.setStyle(f=>style(f.properties));hexLayer.setStyle(f=>({...style(f.properties),fillOpacity:.88}));
  if($('hex-mode').checked){if(!map.hasLayer(hexLayer))hexLayer.addTo(map);tractLayer.setStyle({fillOpacity:0});}
  else if(map.hasLayer(hexLayer))map.removeLayer(hexLayer);
- if($('floodplain-overlay').checked){if(!map.hasLayer(floodplainLayer))floodplainLayer.addTo(map);}else if(map.hasLayer(floodplainLayer))map.removeLayer(floodplainLayer);
  selected.bringToFront();
 }
 async function runSearch(e){
@@ -251,11 +243,10 @@ async function runSearch(e){
 async function init(){
  for(const b of document.querySelectorAll('.explorer button,.explorer input'))b.disabled=true;
  try{
-  const data=await Promise.all(['metadata.json','hexagons.json','tracts.geojson','city.geojson','benefits.json','school-zones.geojson','combined-benefits.json','flood-eligibility.json','flood-geometry.geojson','combined-burdens.json'].map(async f=>{const r=await fetch('assets/'+f+'?v='+DATA_VERSION);if(!r.ok)throw Error('Could not load '+f);return r.json();}));
+  const data=await Promise.all(['metadata.json','hexagons.json','tracts.geojson','city.geojson','benefits.json','school-zones.geojson','combined-benefits.json','combined-burdens.json'].map(async f=>{const r=await fetch('assets/'+f+'?v='+DATA_VERSION);if(!r.ok)throw Error('Could not load '+f);return r.json();}));
   [metadata,,tracts,city]=data;hexes=new Map(data[1].map(r=>[r.id,r]));
   benefitData=data[4];schools=data[5];combinedData=data[6];
-  floodIndex=indexFlood({...data[7],flood_by_hex:data[8]},[...hexes.keys()]);
-  burdenIndex=indexBurdens(data[9],[...hexes.keys()],tracts.features.map(f=>f.properties.id));refreshBurdenAssessments();
+  burdenIndex=indexBurdens(data[7],[...hexes.keys()],tracts.features.map(f=>f.properties.id));refreshBurdenAssessments();
   combinedOrigins=new Map(columnRows(combinedData.origins).map(r=>[r.id,r]));
   if(combinedData.schema_version!==1||combinedOrigins.size!==hexes.size||[...hexes.keys()].some(id=>!combinedOrigins.has(id)))throw Error('Combined benefit geography mismatch');
   tractCoverage=new Map(columnRows(combinedData.tracts).map(r=>[r.id,r]));tractWeights=new Map();
@@ -266,7 +257,7 @@ async function init(){
   if([...hexes.keys()].some(id=>!benefitHex.has(id))||tracts.features.some(f=>!benefitTracts.has(f.properties.id)))throw Error('Benefit geography mismatch');
   if(metadata.schema_version!==2||typeof L==='undefined'||typeof h3==='undefined')throw Error('Map library or data version unavailable');
   map=L.map('map',{zoomControl:true,minZoom:8,maxZoom:19,zoomSnap:.25});
-  for(const [name,z] of [['floodplain',450],['exclusions',460],['thresholdFlags',465],['selection',470]]){const pane=map.createPane(name);pane.style.zIndex=z;pane.style.pointerEvents='none';}
+  for(const [name,z] of [['thresholdFlags',465],['selection',470]]){const pane=map.createPane(name);pane.style.zIndex=z;pane.style.pointerEvents='none';}
   let basemap={url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'};
   try{const r=await fetch('assets/basemap.json');if(r.ok){const configured=await r.json();if(configured.provider==='CARTO Positron' && configured.url.startsWith('https://basemaps.cartocdn.com/'))basemap=configured;}}catch{/* Source-only previews can use OpenStreetMap. */}
   document.body.classList.toggle('osm-basemap',basemap.provider!=='CARTO Positron');
@@ -275,10 +266,8 @@ async function init(){
   L.geoJSON(city,{style:{color:'#71868f',weight:1.4,fill:false,dashArray:'4 4'},interactive:false}).addTo(map);
   const hexFeatures=[...hexes.values()].map(row=>({type:'Feature',properties:row,geometry:{type:'Polygon',coordinates:[h3.cellToBoundary(row.id,true)]}}));
   hexLayer=L.geoJSON(hexFeatures,{onEachFeature:(f,l)=>l.on('click',e=>showHex(e.latlng.lng,e.latlng.lat,'Selected map location',false))});
-  floodplainLayer=L.geoJSON(data[8],{pane:'floodplain',renderer:L.canvas({pane:'floodplain',padding:.5}),style:{fillColor:floodplainColor,fillOpacity:.65,stroke:false},interactive:false});
-  excludedLayer=L.geoJSON(hexFeatures.filter(f=>floodIndex.rows.get(f.properties.id).excluded),{pane:'exclusions',style:{fillColor:floodColors.ineligible,fillOpacity:.9,color:'#142534',weight:1.5},interactive:false}).addTo(map);
   thresholdLayer=L.geoJSON(null,{pane:'thresholdFlags',interactive:false,style:f=>({
-    className:'threshold-outline',fill:false,color:floodIndex.rows.get(f.properties.id)?.excluded?'#fff':'#29222f',weight:1.8,dashArray:'4 3'
+    className:'threshold-outline',fill:false,color:'#29222f',weight:1.8,dashArray:'4 3'
   })});
   selected=L.featureGroup().addTo(map);
   const reset=()=>map.fitBounds(tractLayer.getBounds(),{paddingTopLeft:window.innerWidth>1000?[360,20]:[15,15],paddingBottomRight:window.innerWidth>1000?[340,20]:[15,15]});
@@ -291,7 +280,6 @@ async function init(){
   });
   $('reset-cuts').addEventListener('click',()=>{customCuts.benefit=null;customCuts.burden=null;applyBreakpoints();});
   $('threshold-flags').addEventListener('change',renderMap);
-  $('floodplain-overlay').addEventListener('change',renderMap);
   $('burden-measure').addEventListener('change',e=>{burdenMeasure=e.target.value;renderMap();});
   for(const [id,key] of [['street-sensitivity','quarterMile'],['traffic-sensitivity','trafficSensitivity']])$(id).addEventListener('change',e=>{burdenOptions[key]=e.target.checked;refreshBurdenAssessments();renderMap();refreshProfile?.();});
   $('hex-mode').addEventListener('change',()=>{clearSelection();renderMap();status($('map-help').textContent);});

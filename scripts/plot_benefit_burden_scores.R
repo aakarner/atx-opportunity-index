@@ -51,7 +51,7 @@ caption <- paste(
   'Dashed lines: unweighted medians of available scores (separate benefit median per panel; common burden median). Equality = high.',
   'Symbols retain current component rules: benefit flag = any required minimum failed; overall burden flag = at least two high components.',
   'High/low quadrants are relative comparisons, not eligibility thresholds. One high burden component remains in the accompanying CSV.',
-  'Missing score pairs are omitted. Flood eligibility is separate. Source: current site/assets/combined-benefits.json and combined-burdens.json.', sep='\n')
+  'Missing score pairs are omitted. Source: current site/assets/combined-benefits.json and combined-burdens.json.', sep='\n')
 make_plot <- function(profile_set) {
   dat <- d[d$profile %in% profile_set & d$complete,]
   cc <- cuts[cuts$profile %in% profile_set,]

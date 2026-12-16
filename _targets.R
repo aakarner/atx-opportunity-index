@@ -47,12 +47,6 @@ list(
   tar_target(tract_burdens, burden_tract_estimates(combined_burdens,
     tract_population_weights(tract_h8_crosswalk, dam_inputs$population), benefit_tract)),
   tar_target(combined_burden_assets, write_combined_burdens(combined_burdens, tract_burdens), format = "file"),
-  tar_target(flood_constraint_source_files, flood_constraint_files(burden_spec$flood), format = "file"),
-  tar_target(flood_constraint_source, read_flood_constraint(flood_constraint_source_files, burden_spec$flood)),
-  tar_target(flood_constraint, flood_constraint_union(flood_constraint_source, h8_geometry, city_boundary)),
-  tar_target(site_flood_constraint, flood_address_screen(sites, flood_constraint, city_boundary)),
-  tar_target(flood_constraint_assets, write_flood_constraint(flood_constraint_source, flood_constraint,
-    h8_geometry, tract_geometry, sites, city_boundary, burden_spec$flood), format = "file"),
 
   tar_target(rsei_source_files, acquire_rsei_source(rsei_spec), format = "file"),
   tar_target(acs_files, acquire_acs_sources(census_spec), format = "file"),
@@ -61,7 +55,6 @@ list(
   tar_target(displacement_file, acquire_displacement_source(displacement_spec), format = "file"),
   tar_target(job_file, input_path(input_locations$jobs, "Run the source workflow in accessibility/README.md."), format = "file"),
   tar_target(school_file, input_path(input_locations$schools, "Run the school preparation commands in docs/schools.md."), format = "file"),
-  tar_target(flood_file, prepared_boundary_files(input_path(input_locations$flood, "Run scripts/prepare/pull_flood.R.")), format = "file"),
   tar_target(crash_file, prepared_boundary_files(input_path(input_locations$crashes, "Run scripts/prepare/pull_crashes.R.")), format = "file"),
   tar_target(site_file, input_path(input_locations$sites, "Provide site_id, label, longitude, latitude and selection_note."), format = "file"),
   tar_target(traffic_files, traffic_input_files(input_locations$traffic), format = "file"),
@@ -75,7 +68,6 @@ list(
   tar_target(tract_context, join_tract_displacement(tract_acs, displacement_context)),
   tar_target(job_access, validate_access_boundary(read_job_access(job_file, job_spec), city_boundary)),
   tar_target(school_zones, read_school_zones(school_file, school_spec)),
-  tar_target(flood_polygons, read_flood_layer(validate_prepared_boundary(flood_file, city_boundary))),
   tar_target(crash_points, read_crash_points(validate_prepared_boundary(crash_file, city_boundary), crash_spec)),
   tar_target(sites, read_sites(site_file)),
 
@@ -101,29 +93,30 @@ list(
   tar_target(tract_h8_crosswalk, build_tract_h8_crosswalk(tract_geometry, h8_geometry)),
   tar_target(tract_traffic, aggregate_traffic_tracts(tract_geometry, h8_traffic, tract_h8_crosswalk)),
   tar_target(tract_job_access, aggregate_job_access(tract_geometry, h8_access, tract_h8_crosswalk)),
-  tar_target(flood_union, make_flood_union(flood_polygons, spatial_crs)),
-  tar_target(tract_flood, summarize_flood_tracts(tract_geometry, flood_union)),
   tar_target(tract_crash_windows, prepare_tract_crash_windows(tract_geometry, city_boundary,
     list(buffer_meters = crash_buffer_meters), spatial_crs)),
   tar_target(tract_crashes, summarize_tract_crashes(tract_crash_windows, crash_points, crash_spec)),
   tar_target(tract_inputs, dplyr::left_join(tract_context, tract_crashes, by = "GEOID", relationship = "one-to-one")),
-  tar_target(tract_components, dplyr::left_join(
-    dplyr::left_join(assemble_tract_components(tract_inputs, tract_job_access, tract_flood),
-      tract_rsei, by = "GEOID", relationship = "one-to-one"),
-    tract_traffic, by = "GEOID", relationship = "one-to-one")),
+  tar_target(tract_components, tract_inputs |>
+    dplyr::left_join(tract_job_access, by = "GEOID", relationship = "one-to-one") |>
+    dplyr::left_join(tract_rsei, by = "GEOID", relationship = "one-to-one") |>
+    dplyr::left_join(tract_traffic, by = "GEOID", relationship = "one-to-one")),
 
   tar_target(site_access, site_job_access(sites, h8_access, site_spec$max_origin_distance_meters)),
   tar_target(site_rsei, rsei_at_sites(sites, rsei_cells, rsei_spec)),
   tar_target(site_traffic, traffic_at_sites(sites, h8_traffic)),
-  tar_target(site_profiles, attach_flood_constraint(dplyr::left_join(dplyr::left_join(build_site_profiles(sites, tract_geometry, site_access, school_zones,
-                                               flood_union, crash_points, crash_spec, city_boundary),
-                                               site_rsei, by = "site_id", relationship = "one-to-one"),
-                                               site_traffic, by = "site_id", relationship = "one-to-one"), site_flood_constraint)),
-  tar_target(registry, flood_constraint_registry(traffic_registry(rsei_registry(indicator_registry(job_spec, school_spec, crash_spec, census_spec, displacement_spec, benefit_spec$snapshot), rsei_spec), traffic_metadata), flood_constraint_source)),
+  tar_target(site_profiles, build_site_profiles(sites, tract_geometry, site_access, school_zones,
+    crash_points, crash_spec, city_boundary, spatial_crs) |>
+    dplyr::left_join(site_rsei, by = "site_id", relationship = "one-to-one") |>
+    dplyr::left_join(site_traffic, by = "site_id", relationship = "one-to-one")),
+  tar_target(registry, indicator_registry(job_spec, school_spec, crash_spec, census_spec,
+    displacement_spec, benefit_spec$snapshot) |>
+    rsei_registry(rsei_spec) |>
+    traffic_registry(traffic_metadata)),
   tar_target(manifest, source_manifest(c(dam=dam_release, benefit_configuration=benefit_config, rsei = rsei_source_files, configuration = config_file, acs = acs_files,
     tract_boundaries = tract_boundary_files, city_boundaries = city_boundary_files,
     displacement = displacement_file, jobs = job_file, schools = school_file,
-    flood = flood_file, flood_eligibility = flood_constraint_source_files, burden_policy = burden_config_file, major_frontage = major_frontage_sources,
+    burden_policy = burden_config_file, major_frontage = major_frontage_sources,
     crashes = crash_file, sites = site_file, traffic = traffic_files))),
   tar_target(qa, rbind(pipeline_qa(tract_inputs, tract_job_access, school_zones, sites),
     rsei_qa(rsei_cells, h8_rsei, tract_rsei), traffic_qa(h8_traffic, tract_traffic))),
@@ -163,7 +156,7 @@ list(
   tar_target(benefit_assets, write_benefit_assets(benefits, benefit_tract, benefit_spec, school_zones,coverage=school_coverage), format="file"),
   tar_target(combined_benefit_assets, write_combined_benefits(benefits,dam_inputs$population,school_coverage,
     h8_access,tract_h8_crosswalk,benefit_tract,scoring_review_spec,benefit_spec),format="file"),
-  tar_target(web_mockup_data, {benefit_assets; combined_benefit_assets; combined_burden_assets; flood_constraint_assets; write_web_mockup_data(h8_components, tract_components,
+  tar_target(web_mockup_data, {benefit_assets; combined_benefit_assets; combined_burden_assets; write_web_mockup_data(h8_components, tract_components,
     city_boundary, traffic_metadata = traffic_metadata)}, format = "file"),
   tar_target(classification_thresholds, candidate_thresholds(h8_components, classification_spec)),
   tar_target(classification_comparison, compare_classifications(h8_components, tract_components,

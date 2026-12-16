@@ -61,32 +61,6 @@ aggregate_job_access <- function(tracts, h8, crosswalk) {
   result[match(tracts$GEOID, result$GEOID), ]
 }
 
-make_flood_union <- function(flood, crs) {
-  if (!nrow(flood)) stop("No 1%-annual-chance flood polygons in input.")
-  sf::st_union(sf::st_geometry(sf::st_transform(flood, crs)))
-}
-
-summarize_flood_tracts <- function(tracts, flood_union) {
-  tracts <- sf::st_transform(dplyr::select(tracts, GEOID), sf::st_crs(flood_union))
-  total_area <- as.numeric(sf::st_area(tracts))
-  if (any(total_area <= 0)) stop("Zero-area reporting tract.")
-  overlap <- suppressWarnings(sf::st_intersection(tracts, flood_union))
-  overlap$area <- as.numeric(sf::st_area(overlap))
-  area_by_tract <- tapply(overlap$area, overlap$GEOID, sum)
-  areas <- unname(area_by_tract[tracts$GEOID])
-  areas[is.na(areas)] <- 0
-  share <- areas / total_area
-  if (any(share > 1 + 1e-7)) stop("Flood overlap exceeds reporting area.")
-  data.frame(GEOID = tracts$GEOID, fema_one_percent_area_share = pmin(1, pmax(0, share)))
-}
-
-assemble_tract_components <- function(tracts, jobs, flood) {
-  # Context retained for interpretation; no demographics enter benefit values.
-  tracts |>
-    dplyr::left_join(jobs, by = "GEOID", relationship = "one-to-one") |>
-    dplyr::left_join(flood, by = "GEOID", relationship = "one-to-one")
-}
-
 pipeline_qa <- function(tracts, jobs, schools, sites) {
   require_unique_id(tracts, "GEOID", "Tract inputs")
   require_unique_id(jobs, "GEOID", "Tract job access")
@@ -130,9 +104,6 @@ indicator_registry <- function(job_spec, school_spec, crash_spec, census_spec, d
       "Raw academic growth points", paste(school_spec$assignment_year, "assignments;",
         school_spec$growth_year, "growth; TEA", school_spec$accountability_year),
       "Nine districts; missing scores and conflicting assignments remain unavailable"),
-    entry("Mapped FEMA floodplain", "legacy_context", "FEMA_snapshot_only",
-      "Share of tract area / point intersection", "Cached FEMA layer; mixed study dates",
-      "Site eligibility uses the City fully developed floodplain"),
     entry("Severe-crash density", "burden", "H8_tract_and_site",
       "KSI crashes per year per observed square mile", paste(crash_spec$first_year, crash_spec$last_year, sep = "-"),
       "City-clipped windows; primary H8 scores use a half mile. Crash density does not measure risk per trip"),

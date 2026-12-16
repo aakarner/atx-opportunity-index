@@ -14,7 +14,6 @@ combined:
   high_component_minimum: 2
   secondary_review_role: separate_badge_not_primary_warning
   observation_quality_role: retain_score_and_separate_badge
-  flood_role: separate_hard_eligibility_constraint
 domain_components:
   street_safety_pedestrian_environment:
     status: scoring_and_flags_adopted
@@ -94,15 +93,3 @@ heat:
 major_frontage:
   inventory_dir: data/raw/austin_pedestrian_inventory/2026-11-09
   transport_dir: data/raw/pedestrian_alternatives/2026-11-23
-
-flood:
-  role: eligibility_constraint
-  source: City of Austin Fully Developed Floodplain
-  url: https://maps.austintexas.gov/gis/rest/FloodPro/FloodPro/MapServer/9
-  snapshot_dir: data/raw/austin_fully_developed_floodplain/2026-11-09
-  hex_rule: entire_full_hex_covered
-  address_rule: point_intersects_including_boundary
-  partial_hex_status: address_check_required
-  no_overlap_status: not_excluded_by_flood_rule
-  missing_status: unknown
-  contributes_to_burden_score: false

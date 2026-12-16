@@ -15,7 +15,6 @@ jobs:
           node-version: '22'
       - run: node tests/test_web_mockup.mjs
       - run: node tests/test_combined_benefits.mjs
-      - run: node tests/test_flood_eligibility.mjs
       - run: node tests/test_combined_burdens.mjs
       - run: node tests/test_score_comparison.mjs
       - name: Check rendered map layers in Chrome

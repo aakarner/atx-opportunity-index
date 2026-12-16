@@ -39,11 +39,11 @@ The shared footprint controls:
   checksum/date, and the pipeline requires exactly the expected H8 IDs.
 - Census tract clipping, tract/H8 crosswalks, and tract access aggregation.
 - RSEI extraction extent and native-grid overlaps for both H8 and tract means.
-- Flood clipping and crash-point filtering, including tract/site observation
+- Crash-point filtering, including tract/site observation
   windows. Prepared GeoPackages have `.boundary.json` sidecars; stale or missing
   provenance stops the pipeline and requires source preparation to be rerun.
 - Component maps, site profiles, classification comparisons, and review pages.
-- Website city/tract outlines, address eligibility, hex profiles, counts, and
+- Website city/tract outlines, address lookup, hex profiles, counts, and
   measured coverage. Published data requests are content-versioned together.
 
 Census tracts and ACS remain 2024, displacement context remains 2022, jobs
@@ -84,7 +84,6 @@ For the checked-in snapshot, no municipal download is necessary. From the root:
 ```sh
 Rscript accessibility/03-analysis/01_unweighted_job_accessibility.R
 Rscript accessibility/03-analysis/02_weighted_job_accessibility.R
-Rscript scripts/prepare/pull_flood.R
 Rscript scripts/prepare/pull_crashes.R
 Rscript scripts/run_pipeline.R
 Rscript tests/test_municipal_boundary.R
@@ -93,10 +92,8 @@ node tests/test_web_mockup.mjs
 Rscript tests/test_pipeline_integration.R
 ```
 
-The preparation scripts reuse existing complete flood/crash raw snapshots by
-default, so re-clipping does not silently change source vintages. Use
-`REFRESH_AUSTIN_FLOOD_HAZARD=true` or `REFRESH_AUSTIN_CRASHES=true` only to
-intentionally refresh those sources (the latter requires the API app token).
+The crash preparation script reuses the cached raw snapshot by default.
+Set `REFRESH_AUSTIN_CRASHES=true` to refresh the source using the API app token.
 
 To adopt a later municipal release, first inspect the current City service,
 review the FULL/LTD geometry changes and complete object-ID set, then create a

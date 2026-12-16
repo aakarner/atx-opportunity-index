@@ -88,7 +88,7 @@ change, or other direct or indirect pressures.
 
 ## Environmental burden / environmental risk
 
-Exposure to environmental harms or hazards, including flooding, extreme heat,
+Exposure to environmental harms or hazards, including extreme heat,
 air pollution, contaminated sites, industrial uses, traffic-related emissions,
 wildfire risk, or other conditions that can threaten health, safety, or housing
 stability.
@@ -131,7 +131,7 @@ displacement.
 
 A measurable variable used to represent one aspect of opportunity,
 vulnerability, need, or neighborhood condition. Examples include transit travel
-time to jobs, poverty rate, school quality, flood exposure, tree canopy,
+time to jobs, poverty rate, school quality, tree canopy,
 housing cost burden, or distance to a grocery store. Multiple indicators are
 typically combined into a final opportunity index.
 

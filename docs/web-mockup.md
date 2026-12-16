@@ -1,7 +1,7 @@
 # Benefit and burden website
 
 The static client in `site/` is designed for GitHub Pages at
-https://aakarner.github.io/atx-opportunity-index/ . It uses Leaflet 1.9.4,
+https://aakarner.github.io/atx-opportunity-index/final-updates/ . It uses Leaflet 1.9.4,
 H3-js 4.2.1, CARTO Positron, and the public City of Austin address locator.
 Vendored browser library licenses are in `site/vendor/`.
 
@@ -16,7 +16,7 @@ These times are informational and leave scores and minimums unchanged.
 Elementary assignments use the selected point for address profiles and the
 routing origin for map scores. See [benefit methods](benefits.md).
 
-**Burdens** opens directly at `/#burdens`. The selector includes the combined
+**Burdens** opens directly at [the burdens view](https://aakarner.github.io/atx-opportunity-index/final-updates/#burdens). The selector includes the combined
 score, overall classification, five component scores, heat observation quality,
 and industrial-air screening bands. Turn off **Show hexagons** to map tract means or the share of represented residents in flagged hexagons. Select a tract to see all five component estimates and their coverage. Heat contributes one third. Crashes,
 sidewalk gaps on major streets, industrial air, and near-road traffic contribute one sixth each.
@@ -26,7 +26,7 @@ Crashes and sidewalk gaps use a half-mile radius by default. The quarter-mile
 radius and 25% traffic-overlap flag are available as sensitivities. See
 [burden methods](burdens.md).
 
-**Combined** opens directly at `/#combined`. It compares the active housing
+**Combined** opens directly at [the combined view](https://aakarner.github.io/atx-opportunity-index/final-updates/#combined). It compares the active housing
 profile’s benefit and burden scores for the displayed hexagons or tracts. Each breakpoint defaults to the unweighted median of the available scores
 for that measure and geography under the current settings. Ties count as high.
 The legend counts the displayed geography and reports missing score pairs separately. Users can
@@ -39,10 +39,6 @@ are known to be high. The control starts off. Selecting a hexagon lists the
 triggering minimums and burden components at its routing origin. A confirmed
 flag can appear even when another component is missing. Moving a score
 breakpoint changes the fill groups independently of the outlines.
-
-**Show actual floodplain** displays the City’s fully developed floodplain in
-every view. Fully covered hexagons use the flood exclusion color. For partial
-overlap, the address profile tests the selected coordinate.
 
 ## Rebuild and preview
 
@@ -62,8 +58,7 @@ server, not a `file://` URL. There is no Node package install or frontend build.
 The R export test uses the existing targets store; the Node checks operate on
 the committed public snapshot and run in GitHub Actions on PRs and main pushes.
 
-`web_mockup_data` builds all map assets, including benefits, combined burdens,
-and flood eligibility. Its geography export supplies the city boundary, hexagon
+`web_mockup_data` builds all map assets, including benefits and combined burdens. Its geography export supplies the city boundary, hexagon
 and tract source values, observation metadata, and coverage. The browser checks
 the combined assessments against the exported component values and flags. Commit
 regenerated snapshots with their corresponding method or configuration changes.

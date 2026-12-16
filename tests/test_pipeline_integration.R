@@ -15,6 +15,16 @@ run_integration_checks <- function() {
   stopifnot(all(file.copy(c("R", "_targets.R"), work, recursive = TRUE)))
   dir.create(file.path(work, "config"))
   stopifnot(file.copy("config/benefits.yml", file.path(work,"config","benefits.yml")))
+  # Supply the remaining burden inputs to both the report and map builds.
+  burdens <- yaml::read_yaml("config/burdens.yml")
+  burdens$major_frontage <- lapply(burdens$major_frontage, normalizePath, mustWork = TRUE)
+  burdens$heat$inputs <- lapply(burdens$heat$inputs, function(input) {
+    input$path <- normalizePath(input$path, mustWork = TRUE)
+    input
+  })
+  yaml::write_yaml(burdens, file.path(work, "config", "burdens.yml"), precision = 17)
+  dir.create(file.path(work, "scripts", "pedestrian"), recursive = TRUE)
+  stopifnot(file.copy("scripts/pedestrian/major_frontage.py", file.path(work, "scripts", "pedestrian")))
   scoring_cfg <- yaml::read_yaml("config/benefit-scoring-review.yml")
   scoring_cfg$inputs <- lapply(scoring_cfg$inputs, normalizePath)
   yaml::write_yaml(scoring_cfg, file.path(work,"config","benefit-scoring-review.yml"))
@@ -57,7 +67,7 @@ run_integration_checks <- function() {
     all(sf::st_is_valid(inputs)), all(inputs$crash_observation_area_sqmi > 0),
     max(abs(inputs$annual_ksi_crash_density * inputs$crash_observation_years *
             inputs$crash_observation_area_sqmi - inputs$ksi_crashes_in_window)) < 1e-9)
-  targets::tar_make(names = c(classification_report, web_mockup_data, scoring_comparison), reporter = "silent")
+  targets::tar_make(reporter = "silent")
   stopifnot(all(targets::tar_read(h8_rsei)$rsei_coverage_share > .999999),
             all(targets::tar_read(tract_rsei)$rsei_coverage_share > .999999))
   before <- targets::tar_meta(fields = c(name, time), targets_only = TRUE)
@@ -73,7 +83,7 @@ run_integration_checks <- function() {
   changed <- targets::tar_meta(fields = c(name, time), targets_only = TRUE)
   cached <- c("acs_context", "tract_geometry", "tract_crash_windows", "tract_crashes",
               "job_access", "school_zones", "crash_points", "h8_geometry", "tract_h8_crosswalk",
-              "tract_job_access", "flood_union", "tract_flood", "tract_components", "component_files",
+              "tract_job_access", "tract_components", "component_files",
               "rsei_cells", "rsei_h8_crosswalk", "rsei_tract_crosswalk", "h8_rsei", "tract_rsei")
   stopifnot(identical(before$time[match(cached, before$name)], changed$time[match(cached, changed$name)]),
             targets::tar_read(site_profiles)$label[1] == sites$label[1],
@@ -96,7 +106,7 @@ run_integration_checks <- function() {
   targets::tar_make(reporter = "silent")
   after_acs <- targets::tar_meta(fields = c(name, time), targets_only = TRUE)
   unchanged <- c("census_tracts", "city_boundary", "tract_geometry", "h8_geometry", "tract_h8_crosswalk",
-                 "tract_job_access", "flood_union", "tract_flood", "tract_crash_windows", "tract_crashes", "site_profiles")
+                 "tract_job_access", "tract_crash_windows", "tract_crashes", "site_profiles")
   updated <- targets::tar_read(tract_inputs)
   stopifnot(identical(changed$time[match(unchanged, changed$name)], after_acs$time[match(unchanged, after_acs$name)]),
     abs(updated$poverty_rate[match(candidate$GEOID, updated$GEOID)] -
@@ -109,7 +119,7 @@ run_integration_checks <- function() {
   targets::tar_make(reporter = "silent")
   after_buffer <- targets::tar_meta(fields = c(name, time), targets_only = TRUE)
   unchanged <- c("acs_context", "city_boundary", "tract_geometry", "h8_geometry", "tract_h8_crosswalk",
-                 "tract_job_access", "flood_union", "tract_flood")
+                 "tract_job_access")
   updated <- targets::tar_read(tract_inputs)
   stopifnot(identical(after_acs$time[match(unchanged, after_acs$name)], after_buffer$time[match(unchanged, after_buffer$name)]),
     all(updated$crash_buffer_meters == cfg$crashes$buffer_meters),

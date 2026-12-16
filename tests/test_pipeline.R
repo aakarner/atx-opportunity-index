@@ -24,12 +24,6 @@ stopifnot(identical(result$GEOID, tracts$GEOID),
   identical(result$access_aggregation_method, c("area-apportioned resident-worker weighted H8 mean",
     "area-weighted H8 mean", "nearest H8 origin fallback")))
 
-# Duplicate/overlapping hazard polygons must not double-count flooded area.
-flood <- st_sf(geometry = st_sfc(rectangle(0, 10), rectangle(0, 10), crs = 5070))
-flood_union <- make_flood_union(flood, 5070)
-shares <- summarize_flood_tracts(tracts, flood_union)
-stopifnot(isTRUE(all.equal(shares$fema_one_percent_area_share, c(.5, 0, 0))))
-
 # A same-campus overlap is one assignment; distinct campuses are ambiguous.
 zones <- st_sf(campus_id = c("one", "one", "two", "missing"),
   campus_name = c("One", "One", "Two", "Missing"), usable_growth = c(70, 70, 80, NA_real_),

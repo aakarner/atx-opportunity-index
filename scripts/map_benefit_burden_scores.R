@@ -34,7 +34,7 @@ mapped <- left_join(h,dat,by='id',relationship='one-to-many')
 stopifnot(nrow(mapped)==nrow(dat),!anyNA(mapped$category))
 caption <- paste(
   'Scenario colors use the same median score splits as the scatterplots; equality is high. These are relative comparisons, not eligibility thresholds.',
-  'Benefit flag: any required component minimum failed. Overall burden flag: at least two high components. Flood eligibility remains separate.',
+  'Benefit flag: any required component minimum failed. Overall burden flag: at least two high components.',
   'Gray = incomplete score pair; known partial flags are retained in the CSV. White within the city boundary = no source hex.',
   'Hexes are clipped to Austin for display; scores describe full source hexes. Place labels are geographic references.', sep='\n')
 base_map <- function(x) {

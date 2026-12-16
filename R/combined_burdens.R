@@ -89,7 +89,7 @@ write_combined_burdens <- function(result,tracts,directory='site/assets',output=
   public<-list(schema_version=5,policy=result$spec$combined,rules=result$provenance,
     primary=result$results$primary,quarter_mile=result$results$sensitivity,counts=counts,
     tracts=list(primary=tracts$primary,quarter_mile=tracts$sensitivity),
-    interpretation='Overall high burden requires at least two high components, counting crashes and sidewalk gaps on major streets separately. Individual component warnings remain visible independently of classification and score. Higher scores mean greater burden. Local screening, not health risk; flood eligibility remains independent.')
+    interpretation='Overall high burden requires at least two high components, counting crashes and sidewalk gaps on major streets separately. Individual component warnings remain visible independently of classification and score. Higher scores mean greater burden. These scores describe local conditions and do not estimate health risk.')
   path<-file.path(directory,'combined-burdens.json')
   jsonlite::write_json(public,path,dataframe='columns',digits=NA,auto_unbox=TRUE,na='null',null='null')
   saveRDS(result,file.path(output,'analysis.rds'))

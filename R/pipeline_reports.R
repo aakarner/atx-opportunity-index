@@ -52,12 +52,6 @@ write_component_maps <- function(tract_components, school_zones, sites, output_d
       legend = "Reachable low-wage jobs",
       caption = paste("City-clipped tracts; resident-worker-weighted H8 aggregation with flagged fallbacks.",
                       "Provisional component; no combined opportunity score. Grey = missing.", sep = "\n")),
-    fema_floodplain = list(field = "fema_one_percent_area_share", scale = 100,
-      title = "Mapped 1%-annual-chance floodplain",
-      subtitle = "Share of each City-clipped tract within the existing FEMA flood snapshot",
-      legend = "Mapped overlap (% of tract area)",
-      caption = paste("FEMA floodplain overlap by tract area. The City fully developed floodplain determines site eligibility.",
-                      "Zero mapped overlap does not establish absence of flood risk. Grey = missing.", sep = "\n")),
     ksi_crashes = list(field = "annual_ksi_crash_density", scale = 1,
       title = "Fatal and serious-injury crash density",
       subtitle = paste0("Tract neighborhood measure · City-observed crashes, ", crash_spec$first_year,
@@ -191,13 +185,12 @@ site_report_labels <- function(fields, job_spec, crash_spec) {
     access_origin_distance_m = "Distance to access origin (m)", access_status = "Access coverage / method",
     transit_jobs_45min = paste("Jobs reachable by transit in", job_spec$cutoff_minutes, "minutes"),
     transit_low_wage_jobs_45min = paste("Low-wage jobs reachable by transit in", job_spec$cutoff_minutes, "minutes"),
-    fema_point_intersects = "Point intersects mapped FEMA floodplain",
-    flood_screen = "FEMA floodplain context", ksi_crashes_in_window = paste0("KSI crashes, ", crash_spec$first_year,
+    ksi_crashes_in_window = paste0("KSI crashes, ", crash_spec$first_year,
                                                                           "–", crash_spec$last_year),
     crash_observed_area_sqmi = "City-observed buffer area (square miles)",
     crash_buffer_meters = "Crash buffer radius (m)", crash_observation_years = "Crash observation period (years)",
     crash_observed_window_share = "Share of crash buffer within City observation area",
-    annual_ksi_crash_density = "Annual KSI crashes per square mile", overall_screen = "City flood eligibility")
+    annual_ksi_crash_density = "Annual KSI crashes per square mile")
   for (level in c("elementary", "middle", "high")) {
     prefix <- paste0("school_", level, "_")
     labels[paste0(prefix, c("campus_id", "campus_name", "growth", "status"))] <-
@@ -212,7 +205,7 @@ site_report_labels <- function(fields, job_spec, crash_spec) {
 write_review_report <- function(site_profiles, registry, manifest, qa, maps, output_dir,
                                 job_spec, school_spec, crash_spec) {
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
-  map_titles <- c(low_wage_jobs = "Transit access to low-wage jobs", fema_floodplain = "FEMA floodplain overlap",
+  map_titles <- c(low_wage_jobs = "Transit access to low-wage jobs",
                   ksi_crashes = "Recorded fatal and serious-injury crashes", aisd_school_growth = "Assigned elementary-school growth",
                   example_locations = "Illustrative screening locations")
   map_html <- vapply(maps, function(path) {
@@ -253,8 +246,8 @@ a{color:#075a75}p{max-width:960px}.kicker{font-size:.85rem;letter-spacing:.09em;
 </style></head><body><main>
 <p class="kicker">Austin Opportunity Index · component pipeline</p>
 <h1>Benefits, burdens, and illustrative site profiles</h1>
-<div class="notice"><p><strong>Provisional component review.</strong> Tract geography and ACS context are rebuilt from Census sources, crash measures from recorded crash points, and displacement context from the City source. Job access, schools, flood, and crash points use prepared snapshots. These products do not constitute a completed opportunity index, adopted screening rules, or recommendations about housing locations.</p>
-<p>These tract maps show individual measures. Site profiles report City flood eligibility. The <a href="https://aakarner.github.io/atx-opportunity-index/">interactive map</a> shows combined benefits, five burden components and the overall high-burden classification. <a href="benefits/review.html">Review destination access and school examples</a>.</p></div>
+<div class="notice"><p><strong>Provisional component review.</strong> Tract geography and ACS context are rebuilt from Census sources, crash measures from recorded crash points, and displacement context from the City source. Job access, schools, and crash points use prepared snapshots. These products do not constitute a completed opportunity index, adopted screening rules, or recommendations about housing locations.</p>
+<p>These tract maps show individual measures. The <a href="https://aakarner.github.io/atx-opportunity-index/final-updates/">interactive map</a> shows combined benefits, five burden components and the overall high-burden classification. <a href="benefits/review.html">Review destination access and school examples</a>.</p></div>
 <p>The same evidence supports tract summaries and finer-scale demonstration profiles. See the indicator registry, source checksums, and QA below for the current scope.</p>
 <p><a href="tract_components.csv">Tract component table (CSV)</a> · <a href="tract_components.gpkg">Tract geometries and components (GeoPackage)</a> · <a href="site_profiles.csv">Site profiles (CSV)</a></p>
 <p>Industrial pollution uses EPA RSEI 2022 v2.3.12 air toxicity-weighted concentrations. Tracts use area-weighted means; sites query the native 810 m cell. These are modeled TRI-related contributions, not total pollution, measured exposure, or health-risk estimates. <a href="rsei_and_h8.gpkg">Native EPA grid and H8 components</a> · <a href="h8_components.csv">H8 table</a></p>
@@ -265,7 +258,7 @@ a{color:#075a75}p{max-width:960px}.kicker{font-size:.85rem;letter-spacing:.09em;
 <p>These configured origins are examples, not actual housing proposals. Job access uses the containing H8 cell or a nearest-origin fallback and is approximate; no new routing is performed. Review the reported origin distance and coverage flags. Tract context remains distinct from measurements made at a point or around it. The access measure counts jobs reachable in ',
 report_html_escape(job_spec$cutoff_minutes), ' minutes, using ', report_html_escape(job_spec$employment_year),
 ' jobs and network snapshot ', report_html_escape(job_spec$network_snapshot), '.</p>
-<p>A point outside the mapped FEMA floodplain has no mapped overlap in that snapshot; this does not establish absence of flood risk. School growth is a campus-wide descriptive score, not a causal estimate of effectiveness. The school baseline uses ',
+<p>School growth is a campus-wide descriptive score, not a causal estimate of effectiveness. The school baseline uses ',
 report_html_escape(school_spec$assignment_year), ' assignments and ', report_html_escape(school_spec$growth_year),
 ' growth, from the TEA ', report_html_escape(school_spec$accountability_year), ' accountability release. Coverage includes elementary assignments in Austin, Round Rock, Pflugerville, Del Valle, Manor, Eanes, Leander, Hays and Lake Travis; source gaps and overlaps remain unscored.</p>
 <p>Site crash density describes the City-observed portion of a ',

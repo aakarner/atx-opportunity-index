@@ -34,7 +34,7 @@ const burdenById = new Map(columnRows(burdens.primary).map(row => [row.id, asses
 const burdenCut = medianScore(burdenById);
 assert.ok(Math.abs(burdenCut - 34.5597378136315) < 1e-10);
 
-// Counts from the project's independent R median-split analysis, including flood exclusions.
+// Counts from the project's independent R median-split analysis.
 // Columns are high/high, low/high, high/low, low/low, and missing.
 const expected = {
   families:    {drive: [282,133,189,221,204], transit: [297,118,185,225,204]},

@@ -20,7 +20,7 @@ require_spatial <- function(x, label) {
 
 read_pipeline_config <- function(path) {
   cfg <- yaml::read_yaml(path)
-  required <- c("jobs", "schools", "flood", "crashes", "sites", "traffic")
+  required <- c("jobs", "schools", "crashes", "sites", "traffic")
   if (!all(required %in% names(cfg$inputs))) stop("Incomplete pipeline input configuration.")
   if (!identical(cfg$geography$h3_resolution, 8L)) stop("This migration supports H8 origins only.")
   if (cfg$geography$equal_area_crs != 5070) stop("Area and distance calculations require EPSG:5070.")
@@ -123,14 +123,6 @@ read_school_zones <- function(path, spec) {
         any(is.na(x$usable_growth) != (x$score_status != "Available"))) stop("Invalid school score/status.")
     x
   }), levels)
-}
-
-read_flood_layer <- function(path) {
-  x <- sf::st_read(path, layer = "austin_fema_floodplain", quiet = TRUE)
-  require_spatial(x, "FEMA floodplain")
-  require_columns(x, "one_percent_annual_chance", "FEMA floodplain")
-  if (anyNA(x$one_percent_annual_chance)) stop("Unknown flood category.")
-  x[x$one_percent_annual_chance %in% TRUE, ]
 }
 
 read_crash_points <- function(path, spec) {

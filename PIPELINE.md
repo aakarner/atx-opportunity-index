@@ -3,8 +3,8 @@
 `_targets.R` builds tract component maps and finer-scale example profiles with
 explicit source tracking and quality checks. Census and City displacement
 acquisition, tract geometry, ACS context, crash calculations, and displacement
-joins run inside the dependency graph. Job access, school assignments, flood
-polygons, and crash points currently enter as prepared files. The pipeline has no dependency on a
+joins run inside the dependency graph. Job access, school assignments,
+and crash points currently enter as prepared files. The pipeline has no dependency on a
 previous tract analytical output.
 
 ## Setup and execution
@@ -59,9 +59,7 @@ dimensions, and the output directory.
 | EPA industrial air | National RSEI v2.3.12 2022 aggregated air microdata; cached in `data/raw/epa_rsei/`, extracted and area-averaged inside the graph. |
 | H8 job access | `accessibility/output/h8_job_accessibility.csv`, including resident-worker weights and employment/routing metadata. |
 | Elementary schools (nine districts) | `data/processed/school_indicators/elementary_growth_assignments_2026_27.gpkg`, with attendance zones, matched growth scores, and availability flags. |
-| FEMA flood context | `data/processed/flood_hazard/austin_fema_floodplain.gpkg`. |
 | Crash points | `data/processed/crash_injuries/austin_open_data_ksi_crashes.gpkg`, containing fatal and suspected-serious-injury crashes. |
-| City flood eligibility | City of Austin Fully Developed Floodplain polygons from the snapshot in `config/burdens.yml`. |
 | Heat | Pinned 2026 daytime surface-temperature observations in `config/burdens.yml`. |
 | Sidewalk gaps on major streets | City street network, sidewalk inventory and existing urban trails. Percent of major-street length without a mapped sidewalk or parallel path, counting each side separately in City-clipped half-mile windows. |
 | Near-road traffic | Prepared H8 distance and corridor overlap in `scripts/aadt/aadt_metrics.csv`. |
@@ -106,7 +104,7 @@ relative image links work. The same directory contains:
 - `tract_components.csv` and `tract_components.gpkg`: tract measurements,
   source context, and coverage/aggregation flags.
 - `site_profiles.csv`: example-site profiles and tract identifiers.
-- `maps/`: low-wage transit-job access, FEMA floodplain area share, annual tract
+- `maps/`: low-wage transit-job access, annual tract
   KSI crash density, assigned elementary-school growth, and an example-location map.
 - `indicator_registry.csv`: roles, units, vintages, readiness, and limitations.
 - `source_manifest.csv`: input paths, file sizes, and SHA-256 checksums.
@@ -154,12 +152,6 @@ availability and assignment ambiguity. The map pairs 2026–27 elementary assign
 academic growth. Family benefits use economically disadvantaged student growth.
 Missing scores and conflicting assignments remain unavailable. See
 [school methods](docs/schools.md) for matching and exclusions.
-
-**Flood eligibility.** The City fully developed floodplain is a separate hard development constraint: full-hex coverage or actual address-point intersection means ineligible. Partial hexes require address checks. It has no burden-score weight. Power outages are out of scope. See [the current burden scope and flood rule](docs/burdens.md).
-
-**Legacy FEMA context.** Tracts report the fraction of City-clipped area intersecting the FEMA
-1%-annual-chance floodplain snapshot. Sites report point overlap. No mapped
-overlap does not establish absence of flood risk. This FEMA summary is retained only as legacy context; it does not drive the City flood-eligibility rule.
 
 **Crash density in the tract and example-site report.** Tract crash measures are recomputed from crash points. Each
 tract receives an internal representative point after projection to EPSG:5070.
@@ -223,11 +215,10 @@ Rscript accessibility/03-analysis/02_weighted_job_accessibility.R
 the external Java/R5 environment used by `accessibility/01-setup/r5r_setup.R`.
 The output metadata must agree with `config/pipeline.yml`.
 
-Crash and flood preparation remain independent:
+Prepare the crash points with the following command.
 
 ```sh
 Rscript scripts/prepare/pull_crashes.R
-Rscript scripts/prepare/pull_flood.R
 ```
 
 The crash pull requires `AUSTIN_OPEN_DATA_APP_TOKEN`.
@@ -262,7 +253,7 @@ Integration checks use temporary outputs and test dependency behavior, including
 an unchanged run and a site edit. They do not depend on a saved tract analytical
 reference or alter production configuration, cache, or outputs.
 
-Remaining migrations include prepared job/school/flood/crash inputs and
+Remaining migrations include prepared job/school/crash inputs and
 environment locking. New access and burden components can join the same tract
 and site reporting interfaces. Keep expensive
 preparation and routing upstream of aggregation and policy comparisons.
