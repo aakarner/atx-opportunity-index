@@ -5,7 +5,6 @@
 @media(min-width:1001px){.explorer{padding:16px}.explorer .intro{margin-bottom:12px;line-height:1.4}.explorer .layer-section{margin-top:12px;padding-top:12px}.explorer .layer-section h3{margin-top:12px}.explorer .check{margin-top:10px;padding-top:10px}.explorer .examples{margin:9px 0}.explorer .legend-row{margin:7px 0}.explorer .layer-section h2{margin-bottom:9px}}
 @media(min-width:1001px){.explorer .intro{display:none}}
 
-
 /* Preview controls show the intended resident groups without changing scores. */
 .profile-column{position:absolute;z-index:450;top:18px;right:18px;width:322px;max-height:calc(100% - 48px);display:flex;flex-direction:column;gap:12px}
 .profile-column .panel{position:relative;top:auto;right:auto;width:100%;max-height:none}
@@ -35,7 +34,7 @@
 #weights-section{margin-top:12px;font-size:12px}#weights-section summary{cursor:pointer;color:#345d6b}.weight-row{display:grid;grid-template-columns:1fr 60px 48px;align-items:center;gap:8px;margin:8px 0}.weight-row label{margin:0}.weight-row input{width:100%;min-width:0;padding:6px;border:1px solid #a5b4bd;border-radius:3px}.weight-row output{text-align:right;font-variant-numeric:tabular-nums}#reset-weights{font-size:12px}.sensitivity{font-weight:400;font-size:12px;line-height:1.5;margin-top:10px}.sensitivity input{vertical-align:middle}select:focus-visible{outline:3px solid #227fbd;outline-offset:2px}
 @media(min-width:1001px){.group-preview{max-height:48vh!important;overflow:auto}.profile-column .profile{min-height:130px}}
 
-.flood-screen{padding:12px;border:1px solid #83a8ba;background:#eef6f9;margin-bottom:15px}.flood-screen.flood-excluded{border:2px solid #384452;background:#e2e7ec}.flood-screen strong{display:block;font-size:15px}.flood-screen p{font-size:12px}.segmented{flex-wrap:wrap}
+.segmented{flex-wrap:wrap}
 
 .burden-score{border-top-color:#934d6b}.quality-badge{padding:8px 10px;border-left:3px solid #c49b43;background:#faf2df;font-size:12px}.minimum-status.neutral{background:#e7eeee;color:#425d60}.burden-sensitivities{font-size:12px;margin-top:10px}.burden-sensitivities summary{cursor:pointer;color:#345d6b}.burden-detail .domain-score>div{flex-wrap:wrap}
 
