@@ -51,10 +51,35 @@ assert.ok(singleDetail.includes('<dt>Urgent care/clinics</dt><dd>41 min · withi
 assert.ok(singleDetail.includes('<dt>Community/social/recreation centers</dt><dd>16 min · within</dd>'));
 assert.ok(transitDetail('older').includes('<dt>Senior centers</dt><dd>57 min · over</dd>'));
 assert.equal(benefits.spec.profiles.general.length,9);
+assert.deepEqual(benefits.spec.budgets.walk_transit,[15,30,45,60]);
+assert.deepEqual(benefits.spec.third_nearest,{
+ grocery:'grocery_third_nearest',urgent_care:'urgent_care_clinic_third_nearest'
+});
+const series=benefits.series.field.map((_,i)=>Object.fromEntries(
+ Object.entries(benefits.series).map(([name,col])=>[name,col[i]])));
+const choiceDetail=benefitProfile(centerClinicOrigin,{...selection,minutes:15},benefits.spec,true,schools,null,series);
+assert.match(choiceDetail,/Grocery<\/dt><dd>39 min<\/dd>/);
+assert.match(choiceDetail,/Urgent care\/clinics<\/dt><dd>55 min<\/dd>/);
+assert.doesNotMatch(choiceDetail,/67 min/); // Older urgent-care inventory.
 assert.equal(benefitCells.size,rows.length);
 assert.equal(benefitTracts.size,tracts.features.length);
 for(const [,row] of benefitCells){
+ assert.equal(row.walk_transit_15_general,row.walk_transit__everyday_destinations_current__category_count__15);
+ for(const name of benefits.spec.profiles.general){
+  const scenario=benefits.spec.scenario_map[name]??name+'_nearest';
+  const time=row['walk_transit__'+scenario+'__'+(name==='park'?'park':'facility')+'_count__1'];
+  assert.equal(row['walk_transit_15_'+name],Number(time!==null && time<=15));
+ }
  for(const [mode,budgets] of Object.entries(benefits.spec.budgets)){
+  for(const scenario of Object.values(benefits.spec.third_nearest)){
+   const prefix=mode+'__'+scenario+'__';
+   const time=row[prefix+'facility_count__3'];
+   assert.equal(row[prefix+'status'],time===null?'not_reached_within_model':'modeled');
+   if(time!==null){
+    const nearest=row[mode+'__'+scenario.replace('_third','')+'__facility_count__1'];
+    assert.ok(Number.isFinite(nearest) && time>=nearest);
+   }
+  }
   for(const minutes of budgets){
    const key=mode+'_'+minutes+'_';
    for(const [profile,members] of Object.entries(benefits.spec.profiles)){
@@ -71,6 +96,8 @@ const schoolProfile=benefitProfile(south,selection,benefits.spec,true,schools,[-
 assert.match(schoolProfile,/BLAZIER EL/);assert.match(schoolProfile,/Paired accountability record/);
 assert.match(benefitProfile(south,selection,benefits.spec,true,schools,[-96.8,32.8],[]),/Outside available elementary/);
 for(const [,row] of benefitTracts){
+ if(row.resident_weight)assert.ok(Number.isFinite(row.walk_transit_15_general) && row.walk_transit_15_general<=row.walk_transit_30_general);
+ else assert.equal(row.walk_transit_15_general,null);
  if(!row.resident_weight)assert.equal(row.walk_transit_30_general,null);
  assert.ok(row.area_coverage>=0 && row.area_coverage<=1);
 }

@@ -81,6 +81,23 @@
     }
     flags.click();
     check(!flags.checked && outlines().length === 0, 'Switching off flags must remove outlines');
+    byId('benefits').click();
+    function choose(id, value) {
+      byId(id).value = value;
+      byId(id).dispatchEvent(new Event('change'));
+    }
+    choose('benefit-display', 'count');
+    choose('time-budget', '15');
+    check(!byId('time-budget-label').hidden && byId('legend-rule').textContent.includes('Transit + walk · 15 minutes'), '15-minute transit map unavailable');
+    doc.querySelector('[data-example="2"]').click();
+    const profile = byId('profile');
+    check(profile.innerText.includes('within 15 minutes') && profile.innerText.includes('26 min') && profile.innerText.includes('40 min'), 'East Austin transit detail');
+    choose('travel-mode', 'drive');
+    check(profile.innerText.includes('5.3 min') && profile.innerText.includes('11.5 min'), 'East Austin driving detail');
+    choose('travel-mode', 'walk_transit');
+    choose('time-budget', '15');
+    choose('benefit-display', 'combined');
+    check(byId('time-budget-label').hidden && byId('time-budget').value === '45', 'Combined transit budget changed');
     result.textContent = 'PASS';
   } catch (error) {
     result.textContent = 'FAIL · ' + error.message;

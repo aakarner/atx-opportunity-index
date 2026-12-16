@@ -1,6 +1,6 @@
 # Destination benefits for affordable housing siting
 
-The November 17, 2026 DAM release supplies 61 morning accessibility series for 13,189 H3 resolution 8 origins. The input target verifies SHA-256 hashes against the team manifest and checks its source commit, units, status, record keys and completeness. Of the 1,029 origins in the opportunity map, 887 have the DAM full-purpose Austin flag. All 1,029 match the metro results. The opportunity map uses its pinned full- and limited-purpose boundary and exact H8 IDs.
+The [December 16, 2026 DAM snapshot](https://github.com/mdh-rahman/destination-accessibility-measure/blob/68a9278053b6e2779c39722327f96dc5ef651030/docs/december-2026-handover.md) supplies 73 morning accessibility series for 13,189 H3 resolution 8 origins. The input target verifies SHA-256 hashes against the team manifest and checks its source commit, units, status, record keys and completeness. Of the 1,029 origins in the opportunity map, 887 have the DAM full-purpose Austin flag. All 1,029 match the metro results. The opportunity map uses its pinned full- and limited-purpose boundary and exact H8 IDs.
 
 ## Rebuild and review
 
@@ -22,6 +22,19 @@ For city-clipped tracts, residents from the DAM H8 demographic estimates are app
 A map address uses the containing H8. Family school profiles query the current published neighborhood elementary assignment at the point itself, across Austin, Round Rock, Pflugerville, Del Valle, Manor, Eanes, Leander, Hays and Lake Travis ISDs. Middle and high school assignments are excluded. Campus scores and exclusion reasons come from the existing assigned-school growth pipeline. Overlaps and areas outside available zones are flagged. A tract has no single assigned campus. Travel time to the assigned campus is unmeasured.
 
 The GeoPackage H8 layer retains the source series values named in the dictionary. Columns such as `walk_transit_30_families` count reachable types at H8 and give their resident-weighted mean at tract level. `walk_transit_30_grocery` is a 0/1 at H8 and a 0–1 share at tract level. Nearest-destination status columns preserve the distinction between modeled, unreachable and missing. In the sensitivity table, zero and full count H8 origins. Population-context percentages use the covered full cells, with separate weights for persons, households or families. These are descriptive comparisons for the prototype footprint rather than city population totals.
+
+## December accessibility update
+
+In **Benefits**, select **Explore destination counts** or **Compare with all destination types**. Transit + walk offers 15, 30, 45 and 60 minutes. The 15-minute budget covers the whole modeled trip, including walking. The pipeline checks each of the nine indicators and their sum against the DAM output for every map hexagon. The combined score, minimums and transit job measure still use 45 minutes.
+
+Hexagon and address details show the travel time to the third-nearest grocery store and urgent care/clinic for the selected mode. These are reference values only. The pipeline retains the historical urgent-care series in the raw export. Use the current 72-location clinic inventory for comparison with nearest access.
+
+| Destination | Current DAM scenario |
+| --- | --- |
+| Grocery | `grocery_third_nearest` |
+| Urgent care/clinics | `urgent_care_clinic_third_nearest` |
+
+In the H8 layer and `site/assets/benefits.json`, read `<mode>__<scenario>__facility_count__3` for minutes and `<mode>__<scenario>__status` for availability. Modes are `drive` and `walk_transit`. A null time with `not_reached_within_model` indicates fewer than three locations reached within the routing limit. No third-nearest time is assigned to a whole tract.
 
 ## Transit coverage and trial standards
 

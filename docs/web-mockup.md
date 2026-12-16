@@ -10,6 +10,9 @@ Vendored browser library licenses are in `site/vendor/`.
 **Benefits** opens on families, using 45 minutes by transit and walking. The
 combined score and minimum status use the selected housing profile. Other views
 show destination counts or compare a profile with all nine destination types.
+Both destination views offer a 15-minute transit + walk budget. Hexagon details
+show third-nearest grocery and urgent care/clinic times for the selected mode.
+These times are informational and leave scores and minimums unchanged.
 Elementary assignments use the selected point for address profiles and the
 routing origin for map scores. See [benefit methods](benefits.md).
 
@@ -46,7 +49,7 @@ overlap, the address profile tests the selected coordinate.
 From the repository root:
 
 ```sh
-# Set DAM_DATA_DIR to the 2026-11-17 snapshot before rebuilding.
+# Set DAM_DATA_DIR to the 2026-12-16 snapshot before rebuilding.
 Rscript scripts/run_pipeline.R web_mockup_data
 Rscript scripts/site/configure_basemap.R /path/to/.Renviron
 for test in tests/*.mjs; do node "$test" || exit 1; done

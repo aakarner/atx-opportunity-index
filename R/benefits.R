@@ -63,14 +63,18 @@ benefit_scores <- function(inputs,spec) {
   stopifnot(setequal(spec$profiles$general,names(spec$destinations)),
     all(vapply(spec$profiles,function(m) length(m)>0 && !anyDuplicated(m) &&
       all(m %in% names(spec$destinations)),logical(1))))
+  destinations <- names(spec$destinations)
+  scenarios <- setNames(paste0(destinations,"_nearest"), destinations)
+  scenarios[names(spec$scenario_map)] <- unlist(spec$scenario_map)
+  stopifnot(all(names(spec$third_nearest) %in% destinations),
+            all(unlist(spec$third_nearest) == sub("_nearest$", "_third_nearest", scenarios[names(spec$third_nearest)])))
   for (mode in names(spec$budgets)) {
     limit <- c(drive=60,walk_transit=90)[[mode]]
     budgets <- spec$budgets[[mode]]
     stopifnot(all(budgets>0 & budgets<=limit),spec$defaults[[mode]] %in% budgets)
     nearest <- data.frame(row.names=ids)
-    for (dest in names(spec$destinations)) {
-      scenario <- spec$scenario_map[[dest]]
-      if (is.null(scenario)) scenario <- paste0(dest,"_nearest")
+    for (dest in destinations) {
+      scenario <- scenarios[[dest]]
       x <- r[r$mode==mode & r$scenario==scenario,]
       stopifnot(nrow(x)==length(ids), all(x$unit=="minutes"))
       x <- x[match(ids,x$h3_id),]
@@ -78,6 +82,18 @@ benefit_scores <- function(inputs,spec) {
       v[x$result_status=="not_reached_within_model"] <- Inf
       nearest[[dest]] <- v
       report[[paste(mode,dest,"status",sep="_")]] <- x$result_status
+    }
+    # Preserve the DAM travel times in their raw series fields. Keep modeled
+    # non-reach distinct from missing data without adding either to a basket.
+    for (dest in names(spec$third_nearest)) {
+      scenario <- spec$third_nearest[[dest]]
+      x <- r[r$mode==mode & r$scenario==scenario & r$measure_id=="facility_count__3",]
+      stopifnot(nrow(x)==length(ids), setequal(ids,x$h3_id), all(x$unit=="minutes"))
+      x <- x[match(ids,x$h3_id),]
+      modeled <- x$result_status=="modeled"
+      stopifnot(all(x$value[modeled] <= limit),
+                all(x$value[modeled] + 1e-7 >= nearest[[dest]][modeled]))
+      report[[paste(mode,scenario,"status",sep="__")]] <- x$result_status
     }
     for (profile in names(spec$profiles)) {
       mean_minutes <- rowMeans(nearest[spec$profiles[[profile]]])
@@ -97,6 +113,16 @@ benefit_scores <- function(inputs,spec) {
     stopifnot(isTRUE(all.equal(complete_mean,report[[paste0(ref,"mean_nearest__8")]],tolerance=1e-6,check.attributes=FALSE)))
     for (budget in unique(c(15,30,60,spec$budgets[[mode]]))) {
       passed <- nearest <= budget
+      if (mode=="walk_transit" && budget==15) {
+        # Reconcile each current type and the nine-type total independently
+        # of the historical eight-type series below.
+        for (dest in names(nearest)) {
+          field <- paste(mode,sub("_nearest$","_within_15_minutes",scenarios[[dest]]),"reachable__15",sep="__")
+          stopifnot(identical(as.numeric(passed[,dest]), report[[field]]))
+        }
+        stopifnot(identical(unname(rowSums(passed)),
+                            report$walk_transit__everyday_destinations_current__category_count__15))
+      }
       if (budget %in% c(15,30,60)) stopifnot(isTRUE(all.equal(
         rowSums(legacy_nearest <= budget),report[[paste0(ref,"category_count__",budget)]],check.attributes=FALSE)))
       if (!budget %in% spec$budgets[[mode]]) next

@@ -1,8 +1,8 @@
-snapshot: '2026-11-17'
-source_commit: 7a0506cda6c0e6a8b45e59e183ecc3571d6b73de
+snapshot: '2026-12-16'
+source_commit: 68a9278053b6e2779c39722327f96dc5ef651030
 budgets:
   drive: [5, 10, 15]
-  walk_transit: [30, 45, 60]
+  walk_transit: [15, 30, 45, 60]
 defaults:
   drive: 15
   walk_transit: 45
@@ -28,3 +28,8 @@ scenario_map:
   public_center: community_social_recreation_nearest
   senior_center: senior_center_nearest
   urgent_care: urgent_care_clinic_nearest
+
+# Travel times for reference only. Keep the clinic inventory aligned with nearest access.
+third_nearest:
+  grocery: grocery_third_nearest
+  urgent_care: urgent_care_clinic_third_nearest

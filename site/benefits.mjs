@@ -64,6 +64,18 @@ function educationCoverage(spec) {
     <p>Shares of known population weights in the prototype hexes. Children are residents under 18, not enrolled students. ${c.missing_weight_origins[0]} origins have missing population weights and are excluded from these denominators. Small-sample scores are flagged, not discarded.</p></details>`;
 }
 const number=(v,d=1)=>finite(v)?v.toLocaleString('en-US',{maximumFractionDigits:d}):'Unavailable';
+function thirdNearestDetail(row,mode,spec) {
+  const items=Object.entries(spec.third_nearest).map(([name,scenario])=>{
+    const time=row?.[`${mode}__${scenario}__facility_count__3`];
+    const status=row?.[`${mode}__${scenario}__status`];
+    const label=finite(time)?`${number(time)} min`:
+      status==='not_reached_within_model'?'Unreached in model':'Unknown';
+    return `<div><dt>${esc(spec.destinations[name])}</dt><dd>${label}</dd></div>`;
+  }).join('');
+  return `<h3>Travel time to the third-nearest location</h3>
+    <p class="small">${esc(modeLabels[mode])} · These times do not affect scores or minimums.</p>
+    <dl class="components">${items}</dl>`;
+}
 export function benefitProfile(row,selection,spec,isHex,zones,point,series,jobBenchmark=null) {
   const {mode,minutes,profile}=selection, names=spec.profiles[profile];
   const prefix=`${mode}_${minutes}_`, count=scoreValue(row,selection);
@@ -79,8 +91,10 @@ export function benefitProfile(row,selection,spec,isHex,zones,point,series,jobBe
     }
     return `<div><dt>${esc(spec.destinations[name])}</dt><dd>${label}</dd></div>`;
   }).join('');
+  // Third-nearest times appear above using the current inventories only.
   const details=series.filter(s=>s.mode===mode && (s.scenario==='jobs_cumulative' ||
-    (isHex && (s.scenario.includes('_nearest') && !s.measure_id.endsWith('__1') || s.unit==='acres'))));
+    (isHex && (s.unit==='acres' || (s.scenario.endsWith('_nearest') &&
+      !s.measure_id.endsWith('__1') && !s.scenario.endsWith('_third_nearest'))))));
   const fields=details.map(s=>`<div><dt>${esc(s.label)}</dt><dd>${number(row?.[s.field])} ${esc(s.unit)}</dd></div>`).join('');
   const jobMinutes=mode==='drive'?15:45;
   const totalJobs=mode==='drive'?row?.drive__jobs_cumulative__total_jobs__15:jobBenchmark?.jobs_total;
@@ -88,6 +102,7 @@ export function benefitProfile(row,selection,spec,isHex,zones,point,series,jobBe
   return `<section class="metric-block"><div class="metric-label">${esc(profileLabels[profile])} · ${esc(modeLabels[mode])}</div>
     <div class="metric-value">${number(count)} / ${names.length}</div><div class="metric-unit">${isHex?'Destination types reached':'Resident-weighted mean types reached'} within ${minutes} minutes</div>
     <dl class="components">${components}</dl>
+    ${isHex?thirdNearestDetail(row,mode,spec):''}
     ${isHex?'':`<p class="small">H8 cells cover ${number(row?.area_coverage*100)}% of the clipped tract area. Resident weights cover ${number(row?.resident_weight_area_share*100)}% of tract area. Estimated resident weight: ${number(row?.resident_weight,0)}. Zero weight gives an unavailable mean.</p>`}
     ${profile==='supportive'?'<p class="notice">Partial basket. Behavioral health, supportive services and on-site supports require separate review.</p>':''}
     ${mode==='walk_transit'?'<p class="small">Transit estimates use July 13 morning departures. An unreached trip can reflect service coverage or model limits.</p>':''}
