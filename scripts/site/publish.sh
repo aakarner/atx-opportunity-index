@@ -3,6 +3,15 @@
 set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$repo_root"
+branch="$(git branch --show-current)"
+target=.
+if [[ "$branch" == codex/final-updates ]]; then
+  target=final-updates
+fi
+if [[ -n "$(git status --porcelain -- site/)" ]]; then
+  echo 'Commit the site changes before publishing so deployment.json identifies the deployed source.' >&2
+  exit 1
+fi
 node_bin="${NODE_BIN:-node}"
 "$node_bin" tests/test_web_mockup.mjs
 "$node_bin" tests/test_combined_benefits.mjs
@@ -15,16 +24,19 @@ if [[ ! -f site/assets/basemap.json ]]; then
 fi
 publish_remote="$(git remote get-url origin)"
 source_commit="$(git rev-parse HEAD)"
-publish_dir="$(mktemp -d "${TMPDIR:-/tmp}/opportunity-pages.XXXXXX")"
-trap 'rm -rf "$publish_dir"' EXIT
+pages_dir="$(mktemp -d "${TMPDIR:-/tmp}/opportunity-pages.XXXXXX")"
+trap 'rm -rf "$pages_dir"' EXIT
 remote_branch="$(git ls-remote --heads "$publish_remote" gh-pages)"
 if [[ -n "$remote_branch" ]]; then
-  git clone --quiet --depth 1 --branch gh-pages "$publish_remote" "$publish_dir"
+  git clone --quiet --depth 1 --branch gh-pages "$publish_remote" "$pages_dir"
 else
-  git init --quiet --initial-branch=gh-pages "$publish_dir"
-  git -C "$publish_dir" remote add origin "$publish_remote"
+  git init --quiet --initial-branch=gh-pages "$pages_dir"
+  git -C "$pages_dir" remote add origin "$publish_remote"
 fi
-rsync -a --delete --exclude=.git site/ "$publish_dir/"
+publish_dir="$pages_dir/$target"
+mkdir -p "$publish_dir"
+# Refresh only the selected map. Root publications must retain the working copy.
+rsync -a --delete --exclude=.git --exclude=/final-updates/ site/ "$publish_dir/"
 # Content versions keep the stylesheet and module imports in sync for returning visitors.
 "$node_bin" --input-type=module - "$publish_dir" <<'JS'
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -44,10 +56,10 @@ const html=readFileSync(directory+'/index.html','utf8')
 writeFileSync(directory+'/index.html',html);
 JS
 printf '{"source_commit":"%s"}\n' "$source_commit" > "$publish_dir/deployment.json"
-git -C "$publish_dir" add --all
-if git -C "$publish_dir" diff --cached --quiet; then
+git -C "$pages_dir" add --all -- "$target"
+if git -C "$pages_dir" diff --cached --quiet; then
   echo 'Published artifact is already current.'
   exit 0
 fi
-git -C "$publish_dir" commit -m "Publish opportunity map from $source_commit"
-git -C "$publish_dir" push origin gh-pages
+git -C "$pages_dir" commit -m "Publish opportunity map at $target from $source_commit"
+git -C "$pages_dir" push origin gh-pages

@@ -109,15 +109,21 @@ standard tiles. No tile prefetching or offline download is implemented.
 
 ## Publish
 
-Source changes can be reviewed on a feature branch while the mockup is deployed
-independently. After committing the intended source and configuring CARTO:
+The [COA and TAG review map](https://aakarner.github.io/atx-opportunity-index/)
+stays at the original URL. Publish the
+[working map](https://aakarner.github.io/atx-opportunity-index/final-updates/)
+from `codex/final-updates` after committing the intended source and configuring CARTO.
 
 ```sh
+git switch codex/final-updates
 bash scripts/site/publish.sh
 ```
 
 Set `NODE_BIN` if Node is not on PATH. The script validates the snapshot, copies
 only `site/` into a temporary checkout, and commits/pushes the `gh-pages` branch.
-It preserves deployment history and never force-pushes. `deployment.json` records
-the source commit. Repository Pages settings must serve **gh-pages / (root)**.
+On `codex/final-updates` it updates only the `final-updates/` directory. Each
+map has its own `deployment.json` with the source commit. Other branches target
+the root. Avoid running older copies of the publisher during review because
+they replace the entire site, including the working map.
+Repository Pages settings must serve **gh-pages / (root)**.
 GitHub's branch deployment builds after the push; source PRs do not auto-publish.
