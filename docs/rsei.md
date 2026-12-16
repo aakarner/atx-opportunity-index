@@ -1,5 +1,9 @@
 # Industrial air-toxic burden and candidate classifications
 
+Start with the [EPA RSEI data guide](../scripts/air/README.md) for field
+definitions, spatial summaries and current outputs. The adopted rules below
+supersede the earlier comparisons in this note.
+
 ## Adopted industrial-air score, November 10, 2026
 
 The user adopted the recommended continuous score, high-burden flag and secondary
@@ -36,6 +40,10 @@ and frozen policy/source metadata. The comparison below and the earlier mockup
 remain historical review artifacts. The combined score gives industrial air one sixth of the total weight.
 
 ## November 10, 2026 score and flag review
+
+**Historical comparison.** The text below records the options before adoption.
+The current high-burden cutoff is 351.10409694733289. A concentration of 100
+now starts the secondary review band.
 
 The user requested a comparison before adopting industrial-air scoring. This
 review does not change the existing mockup or public map. The candidate score
