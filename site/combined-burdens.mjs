@@ -1,11 +1,10 @@
 import {finite,escapeHTML as esc} from './logic.mjs';
 export const burdenLabels={high:'Overall high burden · 2+ high components',high_incomplete:'Overall high burden · incomplete assessment',not_flagged:'Below overall high-burden threshold',incomplete:'Incomplete assessment'};
-export const burdenColors={high:'#b94f39',high_incomplete:'#7d343e',not_flagged:'#dce5e5',incomplete:'#a8b4be'};
 const names={heat:'Heat',crash:'Fatal / serious-injury crashes',frontage:'Sidewalk gaps on major streets',industrial:'Industrial air',traffic:'Near-road traffic'};
 export {names as burdenComponentLabels};
 const scoreFields={heat:'heat_score',crash:'crash_score',frontage:'major_frontage_score',industrial:'industrial_air_score',traffic:'traffic_score'};
 const fmt=(v,d=1)=>finite(v)?v.toLocaleString('en-US',{maximumFractionDigits:d}):'Unavailable';
-export const burdenMeasures={combined:'Combined burden score',flags:'Overall high-burden classification',heat:'Heat score',industrial:'Industrial-air score',traffic:'Traffic-exposure score',crash:'Crash score',frontage:'Sidewalk gaps on major streets',heat_quality:'Heat observation quality',industrial_review:'Industrial-air screening bands'};
+export const burdenMeasures={combined:'Combined burden score',heat:'Heat score',industrial:'Industrial-air score',traffic:'Traffic-exposure score',crash:'Crash score',frontage:'Sidewalk gaps on major streets'};
 export function assessBurden(row,policy,{trafficSensitivity=false}={}){
  if(policy.classification_rule!=='at_least_two_primary_components_high_independent_of_score'||policy.high_component_minimum!==2)throw Error('Unsupported overall burden classification');
  const r=row||{};
@@ -58,60 +57,42 @@ export function indexBurdens(data,ids,tractIds=data.tracts?.primary?.id){
  return result;
 }
 export function burdenColor(value){if(!finite(value))return '#a8b4be';const colors=['#fff0c2','#f2b687','#db7062','#a74771','#502b63'];return colors[Math.min(4,Math.floor(value/20))];}
-export function burdenStyle(r,a,measure){
- let color;
- if(measure==='flags')color=burdenColors[a.status];
- else if(measure==='heat_quality')color=r?.heat_thin_coverage===true?'#d5a448':r?.heat_thin_coverage===false?'#73a7a6':'#a8b4be';
- else if(measure==='industrial_review')color=a.flags.industrial===true?'#943958':r?.industrial_air_review_band===true?'#e6a34a':a.flags.industrial===false?'#dce5e5':'#a8b4be';
- else color=burdenColor(measure==='combined'?a.score:a.domains[measure]);
+export function burdenStyle(a,measure){
+ const color=burdenColor(measure==='combined'?a.score:a.domains[measure]);
  const flagged=measure==='combined'?a.overallHigh===true:a.flags[measure]===true;
  return {fillColor:color,fillOpacity:.88,color:flagged?'#98422c':'#fff',weight:flagged?1.7:.5,dashArray:flagged?'4 2':null};
 }
-export function burdenLegend(measure,{quarterMile=false,trafficSensitivity=false}={}){
- const radius=quarterMile?'¼-mile windows':'½-mile windows';
- let rule='Heat ⅓ · Crashes, sidewalk gaps on major streets, industrial air and traffic ⅙ each',entries=[],note='Higher = greater burden. Dashed orange outlines mark high component burden. Gray = unavailable.';
- if(measure==='combined')note='Higher = greater burden. Dashed orange outlines mark overall high burden (2+ high components). Gray = unavailable score; a known overall high burden still receives an outline.';
- if(measure==='flags'){rule='Overall high burden requires at least 2 high components';entries=Object.entries(burdenLabels).map(([k,l])=>[burdenColors[k],l]);note='Crashes and sidewalk gaps on major streets count separately. Individual component warnings remain visible in profiles; secondary industrial review and limited heat observations do not count.';}
- else if(measure==='heat_quality'){rule='Dates with at least half of hex land observed';entries=[['#d5a448','Fewer than 8 eligible dates'],['#73a7a6','At least 8 eligible dates']];note='Scores are retained when observations are limited.';}
- else if(measure==='industrial_review'){rule='RSEI toxicity-weighted concentration';entries=[['#943958','High burden · ≥351.1'],['#e6a34a','Secondary review · 100 to <351.1'],['#dce5e5','Below review band']];note='Thresholds rounded here; flags use exact frozen values. These are screening bands, not health standards.';}
- else {
-  rule={heat:'Relative daytime surface heat · high at percentile 90',industrial:'Linear to 100 at ToxConc 622.7 · high at 351.1',traffic:'Percent of full hex within 300 m of >50,000-AADT roads',crash:radius+' · annual KSI crashes / observed square mile',frontage:radius+' · Percentage of major-street length without a mapped sidewalk or parallel path, counting each side separately · high at 50%'}[measure]||rule;
-  entries=['0–<20','20–<40','40–<60','60–<80','80–100'].map((l,i)=>[burdenColor(i*20),l]);
- }
- if(measure==='frontage')note='Gray indicates no eligible major street or unknown coverage. Select a hexagon for the reason.';
- if(measure!=='flags')entries.push(['#a8b4be','Unavailable']);
- if(quarterMile||trafficSensitivity)rule+=' · '+[quarterMile?'¼-mile windows for crashes and sidewalk gaps':null,trafficSensitivity?'25% traffic-flag sensitivity':null].filter(Boolean).join(' · ');
- return {title:burdenMeasures[measure],rule,entries,note};
-}
-export const tractShareLabels={
- flags:'Residents in hexagons with confirmed overall high burden',
- heat_quality:'Residents in hexagons with limited heat observations',
- industrial_review:'Residents in the secondary industrial-air review band'
+const scoreRules={
+ combined:'Heat ⅓ · Crashes, sidewalk gaps on major streets, industrial air and traffic ⅙ each',
+ heat:'Relative daytime surface heat · high at percentile 90',
+ industrial:'Linear to 100 at ToxConc 622.7 · high at 351.1',
+ traffic:'Percent of full hex within 300 m of >50,000-AADT roads',
+ crash:'½-mile windows · annual KSI crashes / observed square mile',
+ frontage:'½-mile windows · Percentage of major-street length without a mapped sidewalk or parallel path, counting each side separately · high at 50%'
 };
-function overallField(options){
- return options.trafficSensitivity?'traffic_sensitivity_overall':'overall';
-}
-export function tractBurdenValue(row,measure,options={}){
- const fields={...scoreFields,combined:'combined_burden_score',flags:overallField(options)+'_high_pct',
-  heat_quality:'heat_thin_coverage_pct',industrial_review:'industrial_air_review_band_pct'};
- return row?.[fields[measure]]??null;
-}
-export function tractBurdenLegend(measure,options){
- const share=tractShareLabels[measure];
- const labels=['0–<20','20–<40','40–<60','60–<80','80–100'];
- const entries=labels.map((label,i)=>[burdenColor(20*i),label+(share?'%':' points')]);
+function scoreEntries(suffix=''){
+ const entries=['0–<20','20–<40','40–<60','60–<80','80–100'].map((label,i)=>[burdenColor(i*20),label+suffix]);
  entries.push(['#a8b4be','Unavailable']);
- const rule=share?'Percent of represented residents. Flags are evaluated at each hexagon.':'Resident-weighted mean of available hexagon scores.';
- const notes=[options.quarterMile?'¼-mile street windows':'½-mile street windows',
-  options.trafficSensitivity?'25% traffic flag':'50% traffic flag'];
- return {title:share||('Tract mean · '+burdenMeasures[measure]),rule,entries,
-  note:notes.join(' · ')+'. Select a tract for population and area coverage.'};
+ return entries;
+}
+export function burdenLegend(measure){
+ let note='Higher = greater burden. Dashed orange outlines mark high component burden. Gray = unavailable.';
+ if(measure==='combined')note='Higher = greater burden. Dashed orange outlines mark overall high burden (2+ high components). Gray = unavailable score; a known overall high burden still receives an outline.';
+ if(measure==='frontage')note='Gray indicates no eligible major street or unknown coverage. Select a hexagon for the reason.';
+ return {title:burdenMeasures[measure],rule:scoreRules[measure],entries:scoreEntries(),note};
+}
+export function tractBurdenValue(row,measure){
+ return row?.[measure==='combined'?'combined_burden_score':scoreFields[measure]]??null;
+}
+export function tractBurdenLegend(measure){
+ return {title:'Tract mean · '+burdenMeasures[measure],entries:scoreEntries(' points'),
+  rule:'Resident-weighted mean of available hexagon scores.',
+  note:'Select a tract for population and area coverage.'};
 }
 const percent=value=>finite(value)?fmt(value)+'%':'Unavailable';
-export function tractBurdenProfile(row,options={}){
- const overall=overallField(options);
+export function tractBurdenProfile(row){
  const highFields={heat:'heat_high_pct',crash:'crash_high_pct',frontage:'major_frontage_high_pct',
-  industrial:'industrial_air_high_pct',traffic:options.trafficSensitivity?'traffic_sensitivity_high_pct':'traffic_high_pct'};
+  industrial:'industrial_air_high_pct',traffic:'traffic_high_pct'};
  const components=Object.entries(scoreFields).map(([key,field])=>
   `<tr><th scope="row">${names[key]}</th><td>${fmt(row?.[field])}</td><td>${percent(row?.[highFields[key]])}</td><td>${percent(row?.[field+'_coverage_pct'])}</td></tr>`
  ).join('');
@@ -119,17 +100,17 @@ export function tractBurdenProfile(row,options={}){
   <div class="metric-value">${fmt(row?.combined_burden_score)}${finite(row?.combined_burden_score)?' <small>/ 100</small>':''}</div>
   <p class="small">Resident-weighted mean for hexagons with all five scores. Each component mean uses the residents with data for that component.</p>
   <dl class="components"><div><dt>Residents with a complete score</dt><dd>${percent(row?.combined_burden_score_coverage_pct)}</dd></div>
-  <div><dt>Residents in hexagons with confirmed overall high burden</dt><dd>${percent(row?.[overall+'_high_pct'])}</dd></div>
-  <div><dt>Residents with unknown overall classification</dt><dd>${percent(row?.[overall+'_unknown_pct'])}</dd></div>
+  <div><dt>Residents in hexagons with confirmed overall high burden</dt><dd>${percent(row?.overall_high_pct)}</dd></div>
+  <div><dt>Residents with unknown overall classification</dt><dd>${percent(row?.overall_unknown_pct)}</dd></div>
   <div><dt>Estimated residents represented</dt><dd>${fmt(row?.resident_weight,0)}</dd></div>
   <div><dt>Tract area covered by hexagons</dt><dd>${percent(row?.area_coverage*100)}</dd></div>
   <div><dt>Tract area with known population weights</dt><dd>${percent(row?.resident_weight_area_share*100)}</dd></div></dl>
   <details><summary>Tract burden components</summary><table class="tract-burden-table"><thead><tr><th>Measure</th><th>Mean score</th><th>Residents in high-burden hexagons</th><th>Residents with scores</th></tr></thead><tbody>${components}</tbody></table>
-  <dl class="components"><div><dt>${tractShareLabels.heat_quality}</dt><dd>${percent(row?.heat_thin_coverage_pct)}</dd></div>
-  <div><dt>${tractShareLabels.industrial_review}</dt><dd>${percent(row?.industrial_air_review_band_pct)}</dd></div></dl></details>
-  <p class="small">Resident shares use the known population in overlapping hexagons. Overall high burden starts at two high components in the same hexagon. Street windows use ${options.quarterMile?'¼':'½'} mile. The traffic flag starts at ${options.trafficSensitivity?25:50}% overlap.</p></section>`;
+  <dl class="components"><div><dt>Residents in hexagons with limited heat observations</dt><dd>${percent(row?.heat_thin_coverage_pct)}</dd></div>
+  <div><dt>Residents in the secondary industrial-air review band</dt><dd>${percent(row?.industrial_air_review_band_pct)}</dd></div></dl></details>
+  <p class="small">Resident shares use the known population in overlapping hexagons. Overall high burden starts at two high components in the same hexagon. Street windows use ½ mile. The traffic flag starts at 50% overlap.</p></section>`;
 }
-export function burdenProfile(r,a,options={}){
+export function burdenProfile(r,a){
  if(!r)return '<section class="combined-score burden-score"><div class="metric-label">Combined burdens</div><p>Unavailable for this location. No burden flags can be inferred.</p></section>';
  const inventoryNote={no_major_street:'No eligible major street in this window.',no_pedestrian_inventory:'Sidewalk coverage is unknown. This window contains major streets, but has no pedestrian inventory or mapped parallel path.',no_city_observation_area:'The window has no area inside Austin.'}[r.frontage_status];
  const warning=a.high.length?`High components: ${a.high.map(k=>names[k]).join(' · ')}.`:'No primary high-burden component is currently identified.';
@@ -142,7 +123,6 @@ export function burdenProfile(r,a,options={}){
   traffic:`${fmt(finite(r.traffic_buffer_share)?100*r.traffic_buffer_share:null)}% corridor overlap · ${fmt(r.traffic_distance_ft,0)} ft from hex center to nearest qualifying road`};
  return `<section class="combined-score burden-score"><div class="metric-label">Combined burdens · equal thirds by theme</div><div class="metric-value">${fmt(a.score)}${finite(a.score)?' <small>/ 100</small>':''}</div><p class="small">Higher means greater burden. Heat contributes one third. Crashes, sidewalk gaps on major streets, industrial air and traffic each contribute one sixth.</p><span class="minimum-status ${a.overallHigh===true?'below':a.status==='incomplete'?'incomplete':'neutral'}">${esc(burdenLabels[a.status])}</span><p class="minimum-reason">${esc(warning)} ${a.high.length} known high component${a.high.length===1?'':'s'}; overall high burden requires at least 2. Crashes and sidewalk gaps on major streets count separately.</p>${a.missing.length?`<p class="notice">Missing components: ${a.missing.map(k=>names[k]).join(', ')}. No combined score is assigned; weights are not redistributed.</p>`:''}
  ${inventoryNote?`<p class="quality-badge">${esc(inventoryNote)}</p>`:''}
- ${options.quarterMile||options.trafficSensitivity?`<p class="notice">Sensitivity active: ${[options.quarterMile?'¼-mile windows for crashes and sidewalk gaps':null,options.trafficSensitivity?'traffic flag at 25% overlap':null].filter(Boolean).join(' · ')}. Default uses ½ mile and a 50% traffic flag.</p>`:''}
  ${r.heat_thin_coverage?'<p class="quality-badge">Limited heat observations: fewer than 8 eligible dates. Score retained.</p>':''}${r.industrial_air_review_band?'<p class="quality-badge">Industrial air: secondary review band. This is separate from a high-burden flag.</p>':''}
  <details class="burden-detail"><summary>Burden components and observations</summary>${Object.entries(a.domains).map(([k,v])=>`<div class="domain-score"><div><strong>${names[k]}</strong><span>${fmt(v)} points · ${fmt(100*a.weights[k])}%</span></div><p>${esc(raw[k])}</p></div>`).join('')}
  <p class="small">Crash and sidewalk gap measures use ${fmt(r.street_radius_miles,2)}-mile windows. Observed City area ${fmt(r.observed_area_sqmi,2)} sq. mi (${fmt(finite(r.observed_area_share)?100*r.observed_area_share:null)}% of the circle).</p>

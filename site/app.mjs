@@ -1,4 +1,4 @@
-import {indexBurdens,assessBurden,burdenStyle,burdenColor,burdenLegend,burdenMeasures,burdenComponentLabels,burdenProfile,tractShareLabels,tractBurdenValue,tractBurdenLegend,tractBurdenProfile} from './combined-burdens.mjs';
+import {indexBurdens,assessBurden,burdenStyle,burdenColor,burdenLegend,burdenComponentLabels,burdenProfile,tractBurdenValue,tractBurdenLegend,tractBurdenProfile} from './combined-burdens.mjs';
 import {medianScore,scoreGroup,scoreGroups,thresholdFlags} from './score-comparison.mjs';
 import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels} from './combined-benefits.mjs';
 import {finite, locate, candidates, escapeHTML as esc} from './logic.mjs';
@@ -13,17 +13,14 @@ let map, metadata, tracts, city, hexes, tractLayer, hexLayer, selected, controll
 let dimension=mapViews.includes(location.hash.slice(1))?location.hash.slice(1):'benefits';
 let thresholdLayer;
 let burdenMeasure='combined', burdenIndex, burdenAssessments=new Map();
-const burdenOptions={quarterMile:false,trafficSensitivity:false};
 const medians={benefit:null,burden:null}, customCuts={benefit:null,burden:null};
 const breakpoint=axis=>medians[axis]===null?null:(customCuts[axis]??medians[axis]);
-const currentBurdenRows=()=>burdenOptions.quarterMile?burdenIndex.quarter_mile:burdenIndex.primary;
-const currentTractBurdens=()=>burdenIndex.tracts[burdenOptions.quarterMile?'quarter_mile':'primary'];
 const benefitFor=id=>(tractCoverage.has(id)?tractAssessments:assessments).get(id)?.score;
-const burdenFor=id=>tractCoverage.has(id)?currentTractBurdens().get(id)?.combined_burden_score:burdenAssessments.get(id)?.score;
+const burdenFor=id=>tractCoverage.has(id)?burdenIndex.tracts.primary.get(id)?.combined_burden_score:burdenAssessments.get(id)?.score;
 const groupFor=id=>scoreGroup(benefitFor(id),burdenFor(id),breakpoint('benefit'),breakpoint('burden'));
 const flagsFor=id=>thresholdFlags(assessments.get(id),burdenAssessments.get(id));
 function refreshBurdenAssessments(){
- burdenAssessments=new Map([...currentBurdenRows()].map(([id,r])=>[id,assessBurden(r,burdenIndex.data.policy,burdenOptions)]));
+ burdenAssessments=new Map([...burdenIndex.primary].map(([id,r])=>[id,assessBurden(r,burdenIndex.data.policy)]));
 }
 const geocoder='https://maps.austintexas.gov/arcgis/rest/services/Geocode/COA_Locator/GeocodeServer/findAddressCandidates';
 const emptyProfile=$('profile').innerHTML;
@@ -69,7 +66,7 @@ function values(row,isHex,point=null,comparisonId=row?.id){
  const canScore=!!combinedData.spec.presets[selection.profile];
  const assessment=canScore&&isHex?assessBenefits(combinedOrigins.get(row?.id),selection.profile,jobScenario(),combinedData.spec,benefitData.spec,selection.weights,point?schoolAssignment(schools,point):null):null;
  const score=canScore?(isHex?combinedProfile(assessment,selection.profile,jobScenario(),!!selection.weights):tractCombinedProfile(tractAssessments.get(row?.id))):'';
- const burden=isHex?burdenProfile(currentBurdenRows().get(row?.id),burdenAssessments.get(row?.id),burdenOptions):tractBurdenProfile(currentTractBurdens().get(row.id),burdenOptions);
+ const burden=isHex?burdenProfile(burdenIndex.primary.get(row?.id),burdenAssessments.get(row?.id)):tractBurdenProfile(burdenIndex.tracts.primary.get(row.id));
  const exploring=dimension==='benefits' && !combinedView();
  const benefits=exploring?access+(score?`<details><summary>Combined score · ${benefitData.spec.defaults[selection.mode]} min destinations</summary>${score}</details>`:''):
    `${score}<details><summary>Destination and school detail</summary>${access}</details>`;
@@ -107,9 +104,8 @@ function style(row){
  }
 
  if(dimension==='burdens'){
-   if(tractCoverage.has(row.id))return {fillColor:burdenColor(tractBurdenValue(currentTractBurdens().get(row.id),burdenMeasure,burdenOptions)),color:'#607b80',weight:.7,dashArray:null,fillOpacity:.82};
-   const r=currentBurdenRows().get(row.id),a=burdenAssessments.get(row.id)||assessBurden(null,burdenIndex.data.policy);
-   return burdenStyle(r,a,burdenMeasure);
+   if(tractCoverage.has(row.id))return {fillColor:burdenColor(tractBurdenValue(burdenIndex.tracts.primary.get(row.id),burdenMeasure)),color:'#607b80',weight:.7,dashArray:null,fillOpacity:.82};
+   return burdenStyle(burdenAssessments.get(row.id),burdenMeasure);
  }
  if(dimension==='benefits'){
    const score=benefitTracts.get(row.id)||benefitHex.get(row.id);
@@ -120,7 +116,7 @@ function style(row){
 function renderComparison(){
  const isHex=$('hex-mode').checked,units=isHex?'hexagons':'tracts',geography=isHex?hexes:tractCoverage;
  medians.benefit=medianScore(isHex?assessments:tractAssessments);
- medians.burden=isHex?medianScore(burdenAssessments):medianScore(currentTractBurdens(),r=>r.combined_burden_score);
+ medians.burden=isHex?medianScore(burdenAssessments):medianScore(burdenIndex.tracts.primary,r=>r.combined_burden_score);
  for(const axis of ['benefit','burden']){
    const slider=$(axis+'-cut'), value=breakpoint(axis);
    const description=finite(medians[axis])?`${fmt(value,2)} · ${customCuts[axis]===null?'median':'custom'}`:'Unavailable';
@@ -162,8 +158,7 @@ function renderMap(){
  $('time-budget-label').hidden=fixedBudget;
  $('budget-note').hidden=!fixedBudget;
  $('job-sensitivity-label').hidden=selection.mode!=='drive'||!fixedBudget;
- $('burden-controls').hidden=benefit;
- $('burden-measure-control').hidden=!burden;
+ $('burden-controls').hidden=!burden;
  $('comparison-controls').hidden=!compare;
  $('comparison-legend').hidden=!compare;
  const isHex=$('hex-mode').checked;
@@ -175,21 +170,20 @@ function renderMap(){
    $('legend').replaceChildren();
    renderComparison();
  }else if(burden){
-   for(const option of $('burden-measure').options){
-     option.textContent=(!isHex && tractShareLabels[option.value]) || burdenMeasures[option.value];
-   }
-   const legend=isHex?burdenLegend(burdenMeasure,burdenOptions):tractBurdenLegend(burdenMeasure,burdenOptions);
+   const legend=isHex?burdenLegend(burdenMeasure):tractBurdenLegend(burdenMeasure);
    $('legend-title').textContent=legend.title;$('legend-rule').textContent=legend.rule;
    $('legend').innerHTML=legend.entries.map(([c,l])=>`<div class="legend-row"><span class="swatch" style="background:${c}"></span>${esc(l)}</div>`).join('')+`<p class="small">${esc(legend.note)}</p>`;
-   const results=[...burdenAssessments.values()],scored=results.filter(a=>finite(a.score)).length,high=results.filter(a=>a.overallHigh===true).length;
+   const results=[...burdenAssessments.values()];
    if(!isHex){
-    const rows=[...currentTractBurdens().values()];
-    const available=rows.filter(r=>finite(tractBurdenValue(r,burdenMeasure,burdenOptions))).length;
+    const rows=[...burdenIndex.tracts.primary.values()];
+    const available=rows.filter(r=>finite(tractBurdenValue(r,burdenMeasure))).length;
     $('map-count').textContent=`${available} of ${rows.length} tracts have an estimate for this measure.`;
-   }else if(burdenMeasure==='frontage'){
-    const rows=[...currentBurdenRows().values()],available=rows.filter(r=>r.frontage_status==='available').length;
-    $('map-count').textContent=`${available} of ${rows.length} sidewalk gap scores · ${rows.filter(r=>r.major_frontage_high===true).length} high · ${rows.length-available} unavailable`;
+   }else if(burdenMeasure!=='combined'){
+    const available=results.filter(a=>finite(a.domains[burdenMeasure])).length;
+    const high=results.filter(a=>a.flags[burdenMeasure]===true).length;
+    $('map-count').textContent=`${available} of ${results.length} hexagons scored · ${high} high · ${results.length-available} unavailable`;
    }else {
+    const scored=results.filter(a=>finite(a.score)).length,high=results.filter(a=>a.overallHigh===true).length;
     $('map-count').textContent=`${scored} of ${results.length} complete combined scores · ${high} classified overall high burden (2+ high components) · ${results.length-scored} incomplete scores`;
    }
  }else if(benefit && combinedView()){
@@ -281,7 +275,6 @@ async function init(){
   $('reset-cuts').addEventListener('click',()=>{customCuts.benefit=null;customCuts.burden=null;applyBreakpoints();});
   $('threshold-flags').addEventListener('change',renderMap);
   $('burden-measure').addEventListener('change',e=>{burdenMeasure=e.target.value;renderMap();});
-  for(const [id,key] of [['street-sensitivity','quarterMile'],['traffic-sensitivity','trafficSensitivity']])$(id).addEventListener('change',e=>{burdenOptions[key]=e.target.checked;refreshBurdenAssessments();renderMap();refreshProfile?.();});
   $('hex-mode').addEventListener('change',()=>{clearSelection();renderMap();status($('map-help').textContent);});
   $('search-form').addEventListener('submit',runSearch);$('address').addEventListener('input',()=>{cancelSearch();clearSelection();status('Enter an Austin address, then select a match.');});
   $('clear').addEventListener('click',()=>{cancelSearch();clearSelection();$('address').value='';status('Selection cleared. Search an address or explore the map.');});

@@ -16,15 +16,17 @@ These times are informational and leave scores and minimums unchanged.
 Elementary assignments use the selected point for address profiles and the
 routing origin for map scores. See [benefit methods](benefits.md).
 
-**Burdens** opens directly at [the burdens view](https://aakarner.github.io/atx-opportunity-index/final-updates/#burdens). The selector includes the combined
-score, overall classification, five component scores, heat observation quality,
-and industrial-air screening bands. Turn off **Show hexagons** to map tract means or the share of represented residents in flagged hexagons. Select a tract to see all five component estimates and their coverage. Heat contributes one third. Crashes,
-sidewalk gaps on major streets, industrial air, and near-road traffic contribute one sixth each.
+The [**Burdens** view](https://aakarner.github.io/atx-opportunity-index/final-updates/#burdens)
+offers the combined score and five component scores. Heat contributes one third.
+Industrial air, traffic exposure, crashes and sidewalk gaps on major streets
+each contribute one sixth. Turn off **Show hexagons** to map resident-weighted
+tract means. Location profiles retain the high-burden classification, limited
+heat observation warnings and industrial-air review bands.
+
 An unavailable component withholds the combined score. Two known high components
 are sufficient to flag a hexagon, even when another observation is missing.
-Crashes and sidewalk gaps use a half-mile radius by default. The quarter-mile
-radius and 25% traffic-overlap flag are available as sensitivities. See
-[burden methods](burdens.md).
+The map uses half-mile windows for crashes and sidewalk gaps and a 50% overlap
+threshold for traffic. See [burden methods](burdens.md).
 
 **Combined** opens directly at [the combined view](https://aakarner.github.io/atx-opportunity-index/final-updates/#combined). It compares the active housing
 profile’s benefit and burden scores for the displayed hexagons or tracts. Each breakpoint defaults to the unweighted median of the available scores

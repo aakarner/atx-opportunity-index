@@ -8,7 +8,8 @@ const html=readFileSync('site/index.html','utf8');
 const selector=html.match(/<select id="burden-measure">([\s\S]*?)<\/select>/)[1];
 const options=Object.fromEntries([...selector.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map(m=>[m[1],m[2]]));
 assert.deepEqual(options,burdenMeasures);
-assert.deepEqual(Object.keys(options).sort(),['combined','flags','heat','industrial','traffic','crash','frontage','heat_quality','industrial_review'].sort());
+assert.deepEqual(Object.keys(options),['combined','heat','industrial','traffic','crash','frontage']);
+assert.doesNotMatch(html,/burden-sensitivities|street-sensitivity|traffic-sensitivity/);
 const benefits=read('site/assets/combined-benefits.json');
 const tractIds=read('site/assets/tracts.geojson').features.map(f=>f.properties.id);
 const index=indexBurdens(data,ids,tractIds),close=(a,b)=>assert.ok(Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-8,`${a} != ${b}`);
@@ -28,7 +29,7 @@ for(const key of ['primary','quarter_mile']){
   const a=assessBurden(r,data.policy),b=assessBurden(r,data.policy,{trafficSensitivity:true});
   assert.equal(a.score,b.score); // Traffic sensitivity changes flags, never scores.
   assert.ok(a.high.every(k=>b.high.includes(k)));
-  for(const m of Object.keys(burdenMeasures))assert.match(burdenStyle(r,a,m).fillColor,/^#[a-f0-9]{6}$/i);
+  for(const m of Object.keys(burdenMeasures))assert.match(burdenStyle(a,m).fillColor,/^#[a-f0-9]{6}$/i);
   if(a.score!==null)close(a.score,r.heat_score/3+(r.crash_score+r.major_frontage_score)/6+r.industrial_air_score/6+r.traffic_score/6);
   if(a.status==='high_incomplete')assert.match(burdenProfile(r,a),/No combined score is assigned/);
  }
@@ -38,18 +39,18 @@ const synthetic={...complete,heat_score:90,crash_score:0,major_frontage_score:0,
 let a=assessBurden(synthetic,data.policy);close(a.score,30);assert.equal(a.status,'not_flagged');assert.equal(a.overallHigh,false);
 assert.match(burdenProfile(synthetic,a),/Below overall high-burden threshold/);
 assert.match(burdenProfile(synthetic,a),/High components: Heat/);
-assert.equal(burdenStyle(synthetic,a,'flags').fillColor,'#dce5e5');
+assert.equal(burdenStyle(a,'combined').fillColor,burdenColor(a.score));
 synthetic.major_frontage_score=null;synthetic.major_frontage_high=null;
 a=assessBurden(synthetic,data.policy);assert.equal(a.score,null);assert.equal(a.status,'incomplete');assert.equal(a.overallHigh,null);assert.deepEqual(a.high,['heat']);
 assert.deepEqual(a.missing,['frontage']);
 assert.match(burdenProfile(synthetic,a),/Missing components: Sidewalk gaps on major streets/);
-assert.equal(burdenStyle(synthetic,a,'crash').fillColor,burdenColor(0));
-assert.equal(burdenStyle(synthetic,a,'frontage').fillColor,burdenColor(null));
-assert.equal(burdenStyle(synthetic,a,'combined').dashArray,null);
-assert.equal(burdenStyle(synthetic,a,'heat').dashArray,'4 2');
+assert.equal(burdenStyle(a,'crash').fillColor,burdenColor(0));
+assert.equal(burdenStyle(a,'frontage').fillColor,burdenColor(null));
+assert.equal(burdenStyle(a,'combined').dashArray,null);
+assert.equal(burdenStyle(a,'heat').dashArray,'4 2');
 synthetic.industrial_air_high=true;
 a=assessBurden(synthetic,data.policy);assert.equal(a.status,'high_incomplete');assert.equal(a.overallHigh,true);
-assert.equal(burdenStyle(synthetic,a,'combined').dashArray,'4 2');
+assert.equal(burdenStyle(a,'combined').dashArray,'4 2');
 const streetOnly={...complete,heat_high:false,industrial_air_high:false,traffic_high:false,crash_high:true,major_frontage_high:true};
 assert.equal(assessBurden(streetOnly,data.policy).status,'high');
 const absent=assessBurden(null,data.policy);assert.equal(absent.score,null);assert.equal(absent.status,'incomplete');
@@ -58,12 +59,12 @@ const missingContext={...synthetic,traffic_buffer_share:null,observed_area_share
 assert.match(burdenProfile(missingContext,a),/Unavailable% corridor overlap/);
 assert.match(burdenProfile(missingContext,a),/Sidewalk coverage is unknown/);
 assert.match(burdenProfile(null,absent),/No burden flags can be inferred/);
-assert.equal(burdenLegend('flags').entries.length,4);
+for(const measure of Object.keys(options))assert.equal(burdenLegend(measure).entries.length,6);
 assert.match(burdenLegend('combined').note,/overall high burden \(2\+ high components\)/);
 assert.match(burdenLegend('heat').note,/high component burden/);
 for(const key of ['primary','quarter_mile'])for(const trafficSensitivity of [false,true]){
  const rows=[...index[key].values()];
- const outlined=rows.filter(r=>burdenStyle(r,assessBurden(r,data.policy,{trafficSensitivity}),'combined').dashArray!==null);
+ const outlined=rows.filter(r=>burdenStyle(assessBurden(r,data.policy,{trafficSensitivity}),'combined').dashArray!==null);
  assert.equal(outlined.length,key==='primary'?(trafficSensitivity?218:185):(trafficSensitivity?198:163));
 }
 
@@ -110,14 +111,14 @@ for(const radius of ['primary','quarter_mile']){
   }
   for(const trafficSensitivity of [false,true]){
    const high=r=>assessBurden(r,data.policy,{trafficSensitivity}).overallHigh;
-   same(tractBurdenValue(tract,'flags',{trafficSensitivity}),share(high));
+   same(tract[trafficSensitivity?'traffic_sensitivity_overall_high_pct':'overall_high_pct'],share(high));
    same(tract[trafficSensitivity?'traffic_sensitivity_overall_unknown_pct':'overall_unknown_pct'],share(r=>high(r)===null));
   }
-  same(tractBurdenValue(tract,'heat_quality'),share(r=>r.heat_thin_coverage));
-  same(tractBurdenValue(tract,'industrial_review'),share(r=>r.industrial_air_review_band));
+  same(tract.heat_thin_coverage_pct,share(r=>r.heat_thin_coverage));
+  same(tract.industrial_air_review_band_pct,share(r=>r.industrial_air_review_band));
  }
 }
-for(const measure of Object.keys(burdenMeasures))assert.ok(tractBurdenLegend(measure,{}).entries.length);
+for(const measure of Object.keys(burdenMeasures))assert.ok(tractBurdenLegend(measure).entries.length);
 assert.match(tractBurdenProfile(index.tracts.primary.get(tractIds[0])),/Tract burden components/);
 assert.match(tractBurdenProfile(undefined),/Unavailable/);
 assert.throws(()=>indexBurdens(data,ids,tractIds.slice(1)),/tract geography/);

@@ -57,9 +57,19 @@
     checkComparisonFills();
     check(outlines().length === marked.length && marked.every(p => p.isConnected), 'Score slider changed the flag layer');
     byId('reset-cuts').click();
-    byId('traffic-sensitivity').click();
-    check(outlines().length === 895, 'Traffic sensitivity did not update outlines');
-    byId('traffic-sensitivity').click();
+    check(byId('burden-controls').hidden, 'Burden selector visible on the combined view');
+    check(!byId('street-sensitivity') && !byId('traffic-sensitivity'), 'Unexpected burden sensitivity controls');
+    function checkBurdenMeasures(tracts) {
+      const select = byId('burden-measure');
+      check(select.getClientRects().length && select.options.length === 6, 'Expected six burden scores');
+      for (const option of select.options) {
+        choose('burden-measure', option.value);
+        check(legend.textContent === (tracts ? 'Tract mean · ' : '') + option.text, 'Unexpected legend for ' + option.value);
+        if (!tracts && option.value === 'frontage') check(byId('map-count').textContent.includes('358 high'), 'Expected half-mile sidewalk gaps');
+        if (!tracts && option.value === 'combined') check(byId('map-count').textContent.includes('185 classified'), 'Expected primary burden classification');
+      }
+      choose('burden-measure', 'combined');
+    }
     byId('travel-mode').value = 'drive';
     byId('travel-mode').dispatchEvent(new Event('change'));
     check(outlines().length === 715, 'Travel mode did not update outlines');
@@ -72,9 +82,11 @@
     byId('reset-view').click();
     for (const view of ['combined', 'benefits', 'burdens', 'combined']) {
       byId(view).click();
+      if (view === 'burdens') checkBurdenMeasures(false);
       check(outlines().length === (view === 'combined' ? 885 : 0), view + ': unexpected hexagon outlines');
       toggle.click();
       check(!flags.getClientRects().length && outlines().length === 0, view + ': threshold flags shown on tracts');
+      if (view === 'burdens') checkBurdenMeasures(true);
       const tracts = paths();
       check(!toggle.checked && tracts.length === counts.tracts, view + ': expected all tract polygons');
       check(tracts.every(path => opacity(path) > 0), view + ': transparent tract fills');

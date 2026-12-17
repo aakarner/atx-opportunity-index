@@ -15,8 +15,8 @@ is incomplete, not unflagged. Complete assessments with zero or one high compone
 are labeled below the overall high-burden threshold, not free of component warnings.
 Secondary industrial review and limited heat observations remain separate badges
 and do not count toward the two-component threshold.
-The public map includes the approved quarter-mile street and 25% traffic-flag
-sensitivities.
+The public map uses half-mile street windows and the 50% traffic flag.
+The data export retains the quarter-mile and 25% alternatives for analysis.
 Of the 1,029 half-mile windows, 874 have a complete score. Overall high burden applies to 185 hexagons, including one with an incomplete score. Another 690 have complete scores below the overall threshold, and 154 have incomplete assessments with fewer than two known high components. At least one component is high in 551 hexagons.
 
 ### Census tract estimates
@@ -42,8 +42,8 @@ counts cells with at least one warning. Both street radii and both traffic-flag
 settings apply the same two-component rule. The quarter-mile setting identifies
 163 overall high cells; the 25% traffic flag identifies 218 at half mile and 198
 at quarter mile. Sensitivities change classification but not score weights.
-The map classification layer, count, and profile badge use the overall rule;
-dashed orange outlines on the combined-score map also require at least two high
+The combined map count and profile badge use the overall rule.
+Dashed orange outlines on the combined-score map also require at least two high
 components, including known overall high burden with an incomplete score.
 Individual component maps retain their own high-component outlines, and profiles
 retain all individual warnings.
