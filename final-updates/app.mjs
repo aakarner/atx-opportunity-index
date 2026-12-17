@@ -1,12 +1,12 @@
 import {indexBurdens,assessBurden,burdenStyle,burdenColor,burdenLegend,burdenComponentLabels,burdenProfile,tractBurdenValue,tractBurdenLegend,tractBurdenProfile} from './combined-burdens.mjs?v=e0396a218c36';
 import {medianScore,scoreGroup,scoreGroups,thresholdFlags} from './score-comparison.mjs?v=e4bdbd2760e0';
-import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels} from './combined-benefits.mjs?v=43217082ab02';
+import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels} from './combined-benefits.mjs?v=02f5bb338745';
 import {finite, locate, candidates, escapeHTML as esc} from './logic.mjs?v=e2b7c16e95d7';
 import {profileLabels, modeLabels, records, basketColor, palette, differenceColors, benefitProfile, schoolAssignment} from './benefits.mjs?v=f804dfa7a2ed';
 let benefitData, schools, benefitHex, benefitTracts, benefitSeries, refreshProfile;
 let combinedData, combinedOrigins, tractWeights, tractCoverage, assessments=new Map(), tractAssessments=new Map();
 const selection={profile:'families',mode:'walk_transit',minutes:45,display:'combined',weights:null,jobSensitivity:false};
-const DATA_VERSION='03c15a05660d';
+const DATA_VERSION='a3ca2c6d0f7b';
 const $=id=>document.getElementById(id), fmt=(v,d=0)=>finite(v)?v.toLocaleString('en-US',{maximumFractionDigits:d}):'Unavailable';
 const mapViews=['benefits','burdens','combined'];
 let map, metadata, tracts, city, hexes, tractLayer, hexLayer, selected, controller, searchSequence=0;
