@@ -64,12 +64,13 @@ function values(row,isHex,point=null,comparisonId=row?.id){
  const accessSelection=dimension==='combined'?{...selection,minutes:benefitData.spec.defaults[selection.mode]}:selection;
  const access=benefitProfile(scores,accessSelection,benefitData.spec,isHex,schools,point,benefitSeries,row);
  const canScore=!!combinedData.spec.presets[selection.profile];
- const assessment=canScore&&isHex?assessBenefits(combinedOrigins.get(row?.id),selection.profile,jobScenario(),combinedData.spec,benefitData.spec,selection.weights,point?schoolAssignment(schools,point):null):null;
+ const school=point&&selection.profile==='families'?schoolAssignment(schools,point):null;
+ const assessment=canScore&&isHex?assessBenefits(combinedOrigins.get(row?.id),selection.profile,jobScenario(),combinedData.spec,benefitData.spec,selection.weights,school):null;
  const score=canScore?(isHex?combinedProfile(assessment,selection.profile,jobScenario(),!!selection.weights):tractCombinedProfile(tractAssessments.get(row?.id))):'';
  const burden=isHex?burdenProfile(burdenIndex.primary.get(row?.id),burdenAssessments.get(row?.id)):tractBurdenProfile(burdenIndex.tracts.primary.get(row.id));
  const exploring=dimension==='benefits' && !combinedView();
  const benefits=exploring?access+(score?`<details><summary>Combined score · ${benefitData.spec.defaults[selection.mode]} min destinations</summary>${score}</details>`:''):
-   `${score}<details><summary>Destination and school detail</summary>${access}</details>`;
+   `${score}<details><summary>${selection.profile==='families'?'Destination and school detail':'Destination detail'}</summary>${access}</details>`;
  const comparison=dimension==='combined'&&comparisonId?`<section class="metric-block" id="score-comparison" data-id="${esc(comparisonId)}">${comparisonProfile(comparisonId)}</section>`:'';
  return `${comparison}${dimension==='burdens'?burden+'<details><summary>Benefits at this location</summary>'+benefits+'</details>':benefits+burden}
  <details><summary>Additional source context</summary><dl class="components"><div><dt>Cancer-weighted concentration</dt><dd>${fmt(row?.rsei_cancer,1)}</dd></div><div><dt>Noncancer-weighted concentration</dt><dd>${fmt(row?.rsei_noncancer,1)}</dd></div><div><dt>RSEI model coverage</dt><dd>${finite(row?.rsei_coverage)?fmt(row.rsei_coverage*100,1)+'%':'Unavailable'}</dd></div></dl><p>Cancer and noncancer measures are separate diagnostics; do not add them to the total. No health or safety determination is made.</p><p>Access method: ${esc(row?.access_method||'Unavailable')}. RSEI: area-weighted ${isHex?'full hexagon':'city-clipped tract'} mean from the native EPA grid.</p><p>2023 jobs · June 2026 routing/transit snapshot · July 13 morning departures · 2022 RSEI v2.3.12. Values are rounded for display; flags use full precision.</p></details><button class="print">Print location profile</button>`;
@@ -134,8 +135,7 @@ function renderComparison(){
    <tbody><tr><th scope="row">High burdens</th>${cell('lowHigh')}${cell('highHigh')}</tr>
    <tr><th scope="row">Low burdens</th>${cell('lowLow')}${cell('highLow')}</tr></tbody></table>
    <div class="legend-row"><span class="swatch" style="background:${scoreGroups.incomplete.color}"></span>Missing score · ${fmt(counts.incomplete)}</div>`;
- $('legend-rule').textContent=selection.profile==='general'?'Choose a housing profile to compare scores. The general basket shows destination counts.':
-   medians.benefit===null?'A benefit score requires a positive weight for at least one applicable domain.':
+ $('legend-rule').textContent=medians.benefit===null?'A benefit score requires a positive weight for at least one applicable domain.':
    `Each slider starts at the median across ${units} with an available score. Scores at or above the breakpoint are high.`;
  $('map-count').textContent=`${fmt(geography.size-counts.incomplete)} of ${fmt(geography.size)} ${units} have both scores.`+(isHex?'':' Each tract mean uses the residents with data for that score.');
 }
@@ -318,17 +318,18 @@ function setupBenefitControls(){
  }
  $('basket').addEventListener('change',e=>{
    selection.profile=e.target.value;selection.weights=null;
-   if(selection.profile==='general'&&combinedView()){selection.display='count';$('benefit-display').value='count';}
+   const difference=$('benefit-display').querySelector('option[value="difference"]');
+   difference.disabled=selection.profile==='general';
+   if(difference.disabled && selection.display==='difference'){
+     selection.display='count';$('benefit-display').value='count';
+   }
    update();
  });
  $('travel-mode').addEventListener('change',e=>{selection.mode=e.target.value;setBudget();update();});
  $('time-budget').addEventListener('change',e=>{selection.minutes=Number(e.target.value);update();});
  $('benefit-display').addEventListener('change',e=>{
    selection.display=e.target.value;
-   if(combinedView()){
-     if(selection.profile==='general'){selection.profile='families';$('basket').value='families';selection.weights=null;}
-     setBudget();
-   }
+   if(combinedView())setBudget();
    update();
  });
  $('job-sensitivity').addEventListener('change',e=>{selection.jobSensitivity=e.target.checked;update();});

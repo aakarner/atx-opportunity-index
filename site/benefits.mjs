@@ -1,7 +1,7 @@
 import {contains, escapeHTML as esc, finite} from './logic.mjs';
 
 export const profileLabels = {
-  general:'All destination types', families:'Families with children', older:'Older adults',
+  general:'All destinations', families:'Families with children', older:'Older adults',
   single:'Single adults', supportive:'Adult PSH—provisional'
 };
 export const modeLabels = {drive:'Driving',walk_transit:'Transit + walk'};
@@ -108,7 +108,7 @@ export function benefitProfile(row,selection,spec,isHex,zones,point,series,jobBe
     ${mode==='walk_transit'?'<p class="small">Transit estimates use July 13 morning departures. An unreached trip can reflect service coverage or model limits.</p>':''}
     ${profile==='families'?`<h3>Assigned elementary school</h3><div class="small">${esc((spec.education?.districts||[]).join(', '))}${schoolDetail(zones,point)}${educationCoverage(spec)}</div>`:''}
     ${isHex?`<p class="small">Mean trip to the nearest facility across this basket: ${number(row?.[`${mode}_${profile}_mean_minutes`])}${finite(row?.[`${mode}_${profile}_mean_minutes`])?' min':' (requires a time for every type)'}.</p>`:''}
-    ${['families','single'].includes(profile)?`<h3>Access to employment</h3><p class="small">${number(lowWageJobs,0)} low-wage jobs of ${number(totalJobs,0)} total within ${jobMinutes} minutes by ${esc(modeLabels[mode].toLowerCase())}.</p>`:''}
+    ${['general','families','single'].includes(profile)?`<h3>Access to employment</h3><p class="small">${number(lowWageJobs,0)} low-wage jobs of ${number(totalJobs,0)} total within ${jobMinutes} minutes by ${esc(modeLabels[mode].toLowerCase())}.</p>`:''}
     <details><summary>Jobs${isHex?', destination choice and park acreage':''} · ${esc(modeLabels[mode])}</summary>
     <dl class="components">${fields}</dl>${isHex?'':`<p class="small">DAM jobs: ${esc(row?.job_method||'Unavailable')}.</p>`}</details></section>`;
 }

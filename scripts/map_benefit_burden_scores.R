@@ -16,7 +16,7 @@ places <- data.frame(name=c('Downtown','Airport','N Austin','S Austin','W Austin
   lon=c(-97.7431,-97.6664,-97.708,-97.796,-97.850),
   lat=c(30.2672,30.1975,30.423,30.170,30.340)) |>
   st_as_sf(coords=c('lon','lat'),crs=4326) |> st_transform(26914)
-profiles <- c(families='Families',older='Older adults',single='Single adults',supportive='Adult supportive housing')
+profiles <- c(families='Families',older='Older adults',single='Single adults',supportive='Adult supportive housing',general='All destinations')
 modes <- c(drive='Driving: 15 minutes',transit='Walking + transit: 45 minutes')
 quadrants <- c('Low benefit / high burden','High benefit / high burden',
   'Low benefit / low burden','High benefit / low burden')
@@ -66,5 +66,5 @@ for(profile in names(profiles)) {
 }
 p <- base_map(mapped[mapped$panel=='Score scenarios',]) + facet_grid(profile_label~mode_label) +
   labs(title='Benefit and burden scenarios across Austin',subtitle='Current scores split at the same medians as the scatterplots',caption=caption)
-ggsave(file.path(out,'all_profiles_map.png'),p,width=12,height=21,dpi=150,bg='white')
+ggsave(file.path(out,'all_profiles_map.png'),p,width=12,height=5.25*length(profiles),dpi=150,bg='white')
 cat('Maps written to',out,'\n')

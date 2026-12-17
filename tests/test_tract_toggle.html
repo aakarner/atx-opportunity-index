@@ -120,6 +120,28 @@
     check(byId('group-note').textContent.includes('Urgent care/clinics'), 'Missing family clinic in destination list');
     check(profile.innerText.includes('At least 4 of 5 types, including groceries'), 'Family minimum missing');
     check(profile.innerText.includes('5 of 5 types') && profile.textContent.includes('26 min · within'), 'East Austin family clinic access missing');
+    choose('basket', 'general');
+    check(byId('basket').selectedOptions[0].text === 'All destinations' && byId('benefit-display').value === 'combined', 'All destinations lost combined scoring');
+    check(byId('map-count').textContent.includes('205 meet all minimums') && profile.innerText.includes('At least 6 of 9 types, including groceries'), 'All destinations transit minimum');
+    check(byId('effective-destinations').textContent === '50%' && byId('effective-jobs').textContent === '50%', 'All destinations preset weights');
+    check(byId('weight-education').disabled && !profile.textContent.includes('Assigned elementary school'), 'Unexpected school requirement');
+    choose('benefit-display', 'minimums');
+    choose('travel-mode', 'drive');
+    check(byId('basket').value === 'general' && byId('map-count').textContent.includes('477 meet all minimums'), 'All destinations driving minimum');
+    byId('combined').click();
+    checkComparisonFills();
+    check(byId('map-count').textContent.includes('874 of 1,029'), 'All destinations combined map');
+    toggle.click();
+    check(legend.textContent === 'Tracts by score' && !byId('benefit-cut').disabled, 'All destinations tract scores');
+    toggle.click();
+    byId('benefits').click();
+    choose('basket', 'families');
+    check(!byId('weight-education').disabled, 'Family education weight not restored');
+    choose('benefit-display', 'difference');
+    choose('basket', 'general');
+    check(byId('benefit-display').value === 'count' && byId('benefit-display').querySelector('[value="difference"]').disabled, 'Cannot compare all destinations to itself');
+    choose('benefit-display', 'combined');
+    check(byId('basket').value === 'general', 'All destinations unexpectedly switched to a different profile');
     result.textContent = 'PASS';
   } catch (error) {
     result.textContent = 'FAIL · ' + error.message;

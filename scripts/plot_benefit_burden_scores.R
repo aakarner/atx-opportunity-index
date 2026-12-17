@@ -27,7 +27,7 @@ d$flag <- ifelse(d$status=='incomplete' | is.na(d$overall_high), 'Incomplete',
   ifelse(d$overall_high, 'Overall burden limit reached', 'Neither flag'))))
 flag_levels <- c('Neither flag','Benefit minimum failed','Overall burden limit reached','Both flags')
 d$flag <- factor(d$flag, levels=c(flag_levels,'Incomplete'))
-profiles <- c(families='Families', older='Older adults', single='Single adults', supportive='Adult supportive housing')
+profiles <- c(families='Families', older='Older adults', single='Single adults', supportive='Adult supportive housing', general='All destinations')
 modes <- c(drive='Driving: 15 minutes', transit='Walking + transit: 45 minutes')
 d$profile_label <- factor(profiles[d$profile], levels=profiles)
 d$mode_label <- factor(modes[d$scenario], levels=modes)
@@ -90,8 +90,8 @@ for(profile in names(profiles)) {
 }
 # Keep the overview caption compact; full omission counts are in the CSV and individual figures.
 p <- make_plot(names(profiles)) + labs(caption=caption)
-ggsave(file.path(out,'all_profiles.png'),p,width=13,height=16,dpi=180,bg='white')
-ggsave(file.path(out,'all_profiles.svg'),p,width=13,height=16,bg='white')
+ggsave(file.path(out,'all_profiles.png'),p,width=13,height=4*length(profiles),dpi=180,bg='white')
+ggsave(file.path(out,'all_profiles.svg'),p,width=13,height=4*length(profiles),bg='white')
 stopifnot(sum(counts$n)==sum(d$complete), all(d$benefit_score[d$complete]>=0 & d$benefit_score[d$complete]<=100),
   all(d$combined_burden_score[d$complete]>=0 & d$combined_burden_score[d$complete]<=100))
 write_json(list(inputs=lapply(c('site/assets/combined-benefits.json','site/assets/combined-burdens.json'),

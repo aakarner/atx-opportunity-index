@@ -9,8 +9,17 @@ Vendored browser library licenses are in `site/vendor/`.
 
 **Benefits** opens on families, using 45 minutes by transit and walking. The
 family destination minimum is four of five types, including groceries. The
-other types are childcare, parks, libraries and urgent care/clinics. Other views
-show destination counts or compare a profile with all nine destination types.
+other types are childcare, parks, libraries and urgent care/clinics. Only
+Families with children includes education.
+
+Select **All destinations** under **Housing profile** to give destinations
+and jobs equal weight. The minimum requires six of nine types, including
+groceries, plus the job minimum for the selected mode. Full destination
+credit requires all nine. This profile works in Benefits and Combined,
+on both hexagons and tracts.
+
+You can explore destination counts for any profile or compare a household
+profile with all nine destination types.
 Both destination views offer a 15-minute transit + walk budget. Hexagon details
 show third-nearest grocery and urgent care/clinic times for the selected mode.
 These times are informational and leave scores and minimums unchanged.

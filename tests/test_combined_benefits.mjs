@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {columnRows,assessBenefits,aggregateTract,normalizedWeights,combinedStyle} from '../site/combined-benefits.mjs';
 const read=f=>JSON.parse(readFileSync(new URL('../site/assets/'+f,import.meta.url)));
 const data=read('combined-benefits.json'),benefits=read('benefits.json'),baskets=benefits.spec,spec=data.spec;
+assert.deepEqual(Object.keys(spec.presets).sort(),Object.keys(baskets.profiles).sort());
 const origins=new Map(columnRows(data.origins).map(r=>[r.id,r]));
 for(const cell of columnRows(benefits.hex)){
  const origin=origins.get(cell.id);
@@ -20,11 +21,24 @@ for(const r of columnRows(data.reference)){
  if(r.score===null)assert.equal(a.score,null);else assert.ok(Math.abs(a.score-r.score)<1e-10);
  compared++;
 }
-assert.equal(compared,origins.size*4*3);
+assert.equal(compared,origins.size*Object.keys(spec.presets).length*3);
 const base={drive_families:4,drive_older:5,drive_single:3,drive_supportive:2,drive_grocery:1,
  transit_families:4,transit_grocery:1,jobs_drive:125000,jobs_transit:25000,jobs_drive30:500000,
  education_growth:50,education_sample:10};
 const score=(r,p='families',s='drive',w=null,school=null)=>assessBenefits(r,p,s,spec,baskets,w,school);
+// The all-destinations profile requires groceries and jobs, even with custom weights.
+const general={drive_general:6,drive_grocery:1,jobs_drive:125000,education_growth:null};
+const six=score(general,'general');
+assert.deepEqual(six.weights,{destinations:0.5,jobs:0.5});
+assert.equal(six.status,'meets');
+assert.ok(Math.abs(six.score-(100*6/9+50)/2)<1e-10);
+assert.equal(score({...general,drive_general:5},'general').status,'below');
+assert.equal(score({...general,drive_general:8,drive_grocery:0},'general').status,'below');
+assert.equal(score({...general,drive_grocery:null},'general').status,'incomplete');
+assert.equal(score({...general,jobs_drive:124999},'general','drive',{destinations:100,jobs:0}).status,'below');
+assert.equal(score({...general,drive_general:9,jobs_drive:250000},'general').score,100);
+assert.equal(score({transit_general:6,transit_grocery:1,jobs_transit:25000},'general','transit').status,'meets');
+assert.equal(score({transit_general:6,transit_grocery:1,jobs_transit:24999},'general','transit').status,'below');
 assert.equal(score(base).status,'meets');
 assert.equal(score(base).domains.destinations.points,80);
 assert.equal(score(base,'families','transit').status,'meets');

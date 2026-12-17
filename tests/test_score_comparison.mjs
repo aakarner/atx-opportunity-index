@@ -37,6 +37,7 @@ assert.ok(Math.abs(burdenCut - 34.5597378136315) < 1e-10);
 // Counts from the project's independent R median-split analysis.
 // Columns are high/high, low/high, high/low, low/low, and missing.
 const expected = {
+  general:     {drive: [300,137,200,237,155], transit: [319,118,193,244,155]},
   families:    {drive: [282,133,189,221,204], transit: [295,120,187,223,204]},
   older:       {drive: [305,132,194,243,155], transit: [318,119,193,244,155]},
   single:      {drive: [298,139,203,234,155], transit: [326,111,186,251,155]},
@@ -54,4 +55,4 @@ for (const [profile, scenarios] of Object.entries(expected)) {
     assert.deepEqual(Object.values(counts), reference, `${profile}/${scenario}`);
   }
 }
-console.log('Score comparison passed for medians, ties, custom cuts, missing scores, and all eight reference maps.');
+console.log('Score comparison passed for medians, ties, custom cuts, missing scores, and all ten reference maps.');
