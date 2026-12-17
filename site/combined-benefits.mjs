@@ -22,7 +22,7 @@ export function assessBenefits(origin,profile,scenario,spec,baskets,weights=null
   destinations:{value:count,points:finite(count)?100*count/baskets.profiles[profile].length:null,
    missing:!finite(count)||!finite(grocery),passes:finite(count)&&finite(grocery)&&count>=spec.destination_minimums[profile]&&grocery===1,
    detail:`${fmt(count,0)} of ${baskets.profiles[profile].length} types; grocery ${!finite(grocery)?'unknown':grocery===1?'reached':'not reached'}`,
-   minimum:`At least ${spec.destination_minimums[profile]} types, including grocery`},
+   minimum:`At least ${spec.destination_minimums[profile]} of ${baskets.profiles[profile].length} types, including groceries`},
   jobs:{value:jobs,points:finite(jobs)?100*Math.min(jobs/rule.full_credit_jobs,1):null,missing:!finite(jobs),
    passes:finite(jobs)&&jobs>=rule.full_credit_jobs*spec.jobs.minimum_fraction,
    detail:`${fmt(jobs,0)} jobs within ${rule.minutes} minutes`,

@@ -24,7 +24,7 @@ presets:
   single: {destinations: 40, education: 0, jobs: 60}
   supportive: {destinations: 75, education: 0, jobs: 25}
 destination_minimums:
-  families: 3
+  families: 4
   older: 5
   single: 3
   supportive: 2

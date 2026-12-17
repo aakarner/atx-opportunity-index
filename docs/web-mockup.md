@@ -8,7 +8,8 @@ Vendored browser library licenses are in `site/vendor/`.
 ## Map views
 
 **Benefits** opens on families, using 45 minutes by transit and walking. The
-combined score and minimum status use the selected housing profile. Other views
+family destination minimum is four of five types, including groceries. The
+other types are childcare, parks, libraries and urgent care/clinics. Other views
 show destination counts or compare a profile with all nine destination types.
 Both destination views offer a 15-minute transit + walk budget. Hexagon details
 show third-nearest grocery and urgent care/clinic times for the selected mode.

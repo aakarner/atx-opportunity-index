@@ -51,6 +51,10 @@ assert.ok(singleDetail.includes('<dt>Urgent care/clinics</dt><dd>41 min · withi
 assert.ok(singleDetail.includes('<dt>Community/social/recreation centers</dt><dd>16 min · within</dd>'));
 assert.ok(transitDetail('older').includes('<dt>Senior centers</dt><dd>57 min · over</dd>'));
 assert.equal(benefits.spec.profiles.general.length,9);
+assert.deepEqual(benefits.spec.profiles.families,['grocery','childcare','park','library','urgent_care']);
+// The nearest clinic is within 45 minutes. The third is 55 minutes away.
+assert.equal(centerClinicOrigin.walk_transit_45_families,5);
+assert.ok(transitDetail('families').includes('<dt>Urgent care/clinics</dt><dd>41 min · within</dd>'));
 assert.deepEqual(benefits.spec.budgets.walk_transit,[15,30,45,60]);
 assert.deepEqual(benefits.spec.third_nearest,{
  grocery:'grocery_third_nearest',urgent_care:'urgent_care_clinic_third_nearest'
@@ -82,6 +86,10 @@ for(const [,row] of benefitCells){
   }
   for(const minutes of budgets){
    const key=mode+'_'+minutes+'_';
+   for(const [name,scenario] of [['grocery','grocery_nearest'],['urgent_care','urgent_care_clinic_nearest']]){
+    const nearest=row[mode+'__'+scenario+'__facility_count__1'];
+    assert.equal(row[key+name],Number(nearest!==null && nearest<=minutes));
+   }
    for(const [profile,members] of Object.entries(benefits.spec.profiles)){
     const values=members.map(name=>row[key+name]);
     assert.equal(row[key+profile],values.includes(null)?null:values.reduce((a,b)=>a+b,0));

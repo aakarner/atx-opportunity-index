@@ -21,18 +21,22 @@ for(const r of columnRows(data.reference)){
  compared++;
 }
 assert.equal(compared,origins.size*4*3);
-const base={drive_families:3,drive_older:5,drive_single:3,drive_supportive:2,drive_grocery:1,
- transit_families:3,transit_grocery:1,jobs_drive:125000,jobs_transit:25000,jobs_drive30:500000,
+const base={drive_families:4,drive_older:5,drive_single:3,drive_supportive:2,drive_grocery:1,
+ transit_families:4,transit_grocery:1,jobs_drive:125000,jobs_transit:25000,jobs_drive30:500000,
  education_growth:50,education_sample:10};
 const score=(r,p='families',s='drive',w=null,school=null)=>assessBenefits(r,p,s,spec,baskets,w,school);
 assert.equal(score(base).status,'meets');
+assert.equal(score(base).domains.destinations.points,80);
+assert.equal(score(base,'families','transit').status,'meets');
 assert.equal(score(base).domains.education.smallSample,true);
 assert.equal(score({...base,education_growth:49}).status,'below');
 assert.equal(score({...base,jobs_drive:124999}).status,'below');
 assert.equal(score({...base,jobs_transit:24999},'families','transit').status,'below');
 assert.equal(score({...base,jobs_drive30:499999},'families','drive30').status,'below');
 assert.equal(score({...base,drive_grocery:0}).status,'below');
-assert.equal(score({...base,drive_families:2}).status,'below');
+assert.equal(score({...base,drive_families:3}).status,'below');
+assert.equal(score({...base,transit_grocery:0},'families','transit').status,'below');
+assert.equal(score({...base,transit_families:3},'families','transit').status,'below');
 assert.equal(score({...base,drive_supportive:2},'supportive').status,'meets');
 assert.equal(score({...base,education_growth:null},'older').status,'meets');
 const zeroJobs={destinations:75,jobs:0,education:25};
@@ -41,7 +45,7 @@ assert.equal(score({...base,jobs_drive:null},'families','drive',zeroJobs).score,
 assert.equal(score({...base,education_growth:null},'families','drive',{destinations:50,jobs:50,education:0}).score,null);
 assert.equal(score(base,'families','drive',{destinations:0,jobs:0,education:0}).invalidWeights,true);
 assert.equal(normalizedWeights('families',{destinations:-1,jobs:1,education:1},spec),null);
-assert.ok(Math.abs(score({...base,jobs_drive:250000,drive_families:4,education_growth:99}).score-100)<1e-10);
+assert.ok(Math.abs(score({...base,jobs_drive:250000,drive_families:5,education_growth:99}).score-100)<1e-10);
 assert.equal(score({...base,education_growth:99},'families','drive',null,{status:'Outside available assignment coverage'}).score,null);
 assert.equal(score(base,'families','drive',null,{status:'Available',subgroup_growth:49,minimum_growth_tests:30}).status,'below');
 // Missing, zero-weight, and failed locations never become passing through aggregation.

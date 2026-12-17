@@ -76,7 +76,11 @@ Job minimum sensitivity tables now compare 20%, 30%, 40%, and 50% of each mode/t
 
 Job minimums are adopted: 125,000 jobs within 15 minutes driving; 25,000 jobs within 45 minutes transit; 500,000 jobs within 30 minutes in the driving sensitivity. Exactly the minimum passes.
 
-Run `Rscript scripts/compare_destination_minimums.R` for `output/components/benefit-scoring-review/destination-minimums/review.html` and CSV comparisons. Adopted: three of four types for families and single adults, five of six for older adults, two of three for the provisional adult PSH basket, and groceries required in each. Libraries and parks were added to the older-adult basket on November 10, 2026; its minimum increased to five of six, preserving the allowance of one missing type. Full destination credit now requires all six older-adult types. No rule is proposed for the exploratory nine-type general basket. Time budgets are now aligned with jobs: 15 minutes driving and 45 minutes transit/walking. Population effects use all known residents, not profile-specific groups; unknowns remain unknown.
+Run `Rscript scripts/compare_destination_minimums.R` for `output/components/benefit-scoring-review/destination-minimums/review.html` and CSV comparisons. Each profile requires groceries and allows one missing type. Families with children need at least four of five types. Single adults need three of four, older adults need five of six and the provisional adult PSH profile needs two of three.
+
+The five family destinations are groceries, childcare, parks, libraries and urgent care/clinics. Each earns 20 destination points for reaching the nearest location within the time budget. The family profile uses the same `urgent_care_clinic_nearest` measure as the adult profiles. Four types including groceries earn 80 points and meet the destination minimum. Four without groceries still earn 80 points and fall below the minimum. Third-nearest times do not affect points or minimums.
+
+Libraries and parks were added to the older-adult basket on November 10, 2026; its minimum increased to five of six, preserving the allowance of one missing type. Full destination credit now requires all six older-adult types. No rule is proposed for the exploratory nine-type general basket. Time budgets are now aligned with jobs: 15 minutes driving and 45 minutes transit/walking. Population effects use all known residents, not profile-specific groups; unknowns remain unknown.
 
 ## Combined benefits prototype implementation
 

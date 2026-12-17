@@ -18,7 +18,7 @@ destinations:
   senior_center: Senior centers
 profiles:
   general: [grocery, childcare, pharmacy, urgent_care, hospital, park, library, public_center, senior_center]
-  families: [grocery, childcare, park, library]
+  families: [grocery, childcare, park, library, urgent_care]
   older: [grocery, pharmacy, urgent_care, senior_center, library, park]
   single: [grocery, pharmacy, urgent_care, public_center]
   supportive: [grocery, pharmacy, urgent_care]

@@ -37,7 +37,7 @@ assert.ok(Math.abs(burdenCut - 34.5597378136315) < 1e-10);
 // Counts from the project's independent R median-split analysis.
 // Columns are high/high, low/high, high/low, low/low, and missing.
 const expected = {
-  families:    {drive: [282,133,189,221,204], transit: [297,118,185,225,204]},
+  families:    {drive: [282,133,189,221,204], transit: [295,120,187,223,204]},
   older:       {drive: [305,132,194,243,155], transit: [318,119,193,244,155]},
   single:      {drive: [298,139,203,234,155], transit: [326,111,186,251,155]},
   supportive:  {drive: [294,143,205,232,155], transit: [325,112,186,251,155]}
