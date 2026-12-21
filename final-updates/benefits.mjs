@@ -91,12 +91,15 @@ export function benefitProfile(row,selection,spec,isHex,zones,point,series,jobBe
     }
     return `<div><dt>${esc(spec.destinations[name])}</dt><dd>${label}</dd></div>`;
   }).join('');
-  // Third-nearest times appear above using the current inventories only.
-  const details=series.filter(s=>s.mode===mode && (s.scenario==='jobs_cumulative' ||
-    (isHex && (s.unit==='acres' || (s.scenario.endsWith('_nearest') &&
-      !s.measure_id.endsWith('__1') && !s.scenario.endsWith('_third_nearest'))))));
+  const jobMinutes=spec.defaults[mode];
+  const details=series.filter(s=>{
+    if(s.mode!==mode)return false;
+    // Keep the transit breakdowns, but only show driving jobs at the scored time.
+    if(s.scenario==='jobs_cumulative')return mode!=='drive'||s.measure_id.endsWith(`__${jobMinutes}`);
+    return isHex && (s.unit==='acres' || (s.scenario.endsWith('_nearest') &&
+      !s.measure_id.endsWith('__1') && !s.scenario.endsWith('_third_nearest')));
+  });
   const fields=details.map(s=>`<div><dt>${esc(s.label)}</dt><dd>${number(row?.[s.field])} ${esc(s.unit)}</dd></div>`).join('');
-  const jobMinutes=selection.jobMinutes??spec.defaults[mode];
   const totalJobs=mode==='drive'?row?.[`drive__jobs_cumulative__total_jobs__${jobMinutes}`]:jobBenchmark?.jobs_total;
   const lowWageJobs=mode==='drive'?row?.[`drive__jobs_cumulative__low_wage_jobs__${jobMinutes}`]:jobBenchmark?.jobs_low;
   return `<section class="metric-block"><div class="metric-label">${esc(profileLabels[profile])} · ${esc(modeLabels[mode])}</div>
