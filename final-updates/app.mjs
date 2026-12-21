@@ -1,11 +1,12 @@
 import {indexBurdens,assessBurden,burdenStyle,burdenColor,burdenLegend,burdenComponentLabels,burdenProfile,tractBurdenValue,tractBurdenLegend,tractBurdenProfile} from './combined-burdens.mjs?v=e0396a218c36';
 import {medianScore,scoreGroup,scoreGroups,thresholdFlags} from './score-comparison.mjs?v=e4bdbd2760e0';
-import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels} from './combined-benefits.mjs?v=02f5bb338745';
+import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,jobRule,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels} from './combined-benefits.mjs?v=02f5bb338745';
 import {finite, locate, candidates, escapeHTML as esc} from './logic.mjs?v=e2b7c16e95d7';
-import {profileLabels, modeLabels, records, basketColor, palette, differenceColors, benefitProfile, schoolAssignment} from './benefits.mjs?v=155a693f267e';
+import {profileLabels, modeLabels, records, basketColor, palette, differenceColors, benefitProfile, schoolAssignment} from './benefits.mjs?v=4bbd7add9963';
 let benefitData, schools, benefitHex, benefitTracts, benefitSeries, refreshProfile;
 let combinedData, combinedOrigins, tractWeights, tractCoverage, assessments=new Map(), tractAssessments=new Map();
-const selection={profile:'families',mode:'walk_transit',minutes:45,display:'combined',weights:null,jobSensitivity:false};
+const selection={profile:'families',mode:'walk_transit',display:'combined',weights:null,jobSensitivity:false};
+const explorerMinutes={};
 const DATA_VERSION='546337ce269d';
 const $=id=>document.getElementById(id), fmt=(v,d=0)=>finite(v)?v.toLocaleString('en-US',{maximumFractionDigits:d}):'Unavailable';
 const mapViews=['benefits','burdens','combined'];
@@ -25,6 +26,7 @@ function refreshBurdenAssessments(){
 const geocoder='https://maps.austintexas.gov/arcgis/rest/services/Geocode/COA_Locator/GeocodeServer/findAddressCandidates';
 const emptyProfile=$('profile').innerHTML;
 const combinedView=()=>['combined','minimums'].includes(selection.display);
+const exploringDestinations=()=>dimension==='benefits' && !combinedView();
 const jobScenario=()=>selection.mode==='walk_transit'?'transit':selection.jobSensitivity?'drive30':'drive';
 function refreshAssessments(){
  assessments=new Map();tractAssessments=new Map();
@@ -61,15 +63,13 @@ function comparisonProfile(id){
 }
 function values(row,isHex,point=null,comparisonId=row?.id){
  const scores=(isHex?benefitHex:benefitTracts).get(row?.id);
- const accessSelection=dimension==='combined'?{...selection,minutes:benefitData.spec.defaults[selection.mode]}:selection;
- const access=benefitProfile(scores,accessSelection,benefitData.spec,isHex,schools,point,benefitSeries,row);
+ const access=benefitProfile(scores,selection,benefitData.spec,isHex,schools,point,benefitSeries,row);
  const canScore=!!combinedData.spec.presets[selection.profile];
  const school=point&&selection.profile==='families'?schoolAssignment(schools,point):null;
  const assessment=canScore&&isHex?assessBenefits(combinedOrigins.get(row?.id),selection.profile,jobScenario(),combinedData.spec,benefitData.spec,selection.weights,school):null;
  const score=canScore?(isHex?combinedProfile(assessment,selection.profile,jobScenario(),!!selection.weights):tractCombinedProfile(tractAssessments.get(row?.id))):'';
  const burden=isHex?burdenProfile(burdenIndex.primary.get(row?.id),burdenAssessments.get(row?.id)):tractBurdenProfile(burdenIndex.tracts.primary.get(row.id));
- const exploring=dimension==='benefits' && !combinedView();
- const benefits=exploring?access+(score?`<details><summary>Combined score · ${benefitData.spec.defaults[selection.mode]} min destinations</summary>${score}</details>`:''):
+ const benefits=exploringDestinations()?access+(score?`<details><summary>Combined score · ${benefitData.spec.defaults[selection.mode]} min destinations</summary>${score}</details>`:''):
    `${score}<details><summary>${selection.profile==='families'?'Destination and school detail':'Destination detail'}</summary>${access}</details>`;
  const comparison=dimension==='combined'&&comparisonId?`<section class="metric-block" id="score-comparison" data-id="${esc(comparisonId)}">${comparisonProfile(comparisonId)}</section>`:'';
  return `${comparison}${dimension==='burdens'?burden+'<details><summary>Benefits at this location</summary>'+benefits+'</details>':benefits+burden}
@@ -150,14 +150,30 @@ function applyBreakpoints(){
  const profile=$('score-comparison');
  if(profile)profile.innerHTML=comparisonProfile(profile.dataset.id);
 }
+function scoringTimes(){
+ const {minutes,jobMinutes}=selection;
+ return minutes===jobMinutes
+   ? `${minutes} minutes for destinations and jobs`
+   : `${minutes} minutes for destinations and ${jobMinutes} minutes for jobs`;
+}
+function renderTravelControls(){
+ const {mode}=selection,exploring=exploringDestinations(),budget=$('time-budget');
+ // Only the two destination views use the remembered time for each mode.
+ selection.minutes=exploring?explorerMinutes[mode]:benefitData.spec.defaults[mode];
+ selection.jobMinutes=jobRule(jobScenario(),combinedData.spec).minutes;
+ budget.value=selection.minutes;
+ budget.disabled=!exploring;
+ $('job-sensitivity-label').hidden=mode!=='drive'||exploring;
+ const where=dimension==='combined'?' under Benefits':'';
+ $('budget-note').textContent=exploring
+   ? `This time changes destination counts only. Job access uses ${selection.jobMinutes} minutes.`
+   : `Scores and minimums use ${scoringTimes()}. To try other times, choose “Explore destination counts”${where}.`;
+}
 function renderMap(){
  const benefit=dimension==='benefits',burden=dimension==='burdens',compare=dimension==='combined';
  document.querySelector('.group-preview').hidden=burden;
  $('benefit-display-control').hidden=compare;
- const fixedBudget=compare||combinedView();
- $('time-budget-label').hidden=fixedBudget;
- $('budget-note').hidden=!fixedBudget;
- $('job-sensitivity-label').hidden=selection.mode!=='drive'||!fixedBudget;
+ renderTravelControls();
  $('burden-controls').hidden=!burden;
  $('comparison-controls').hidden=!compare;
  $('comparison-legend').hidden=!compare;
@@ -189,7 +205,7 @@ function renderMap(){
  }else if(benefit && combinedView()){
    const isHex=$('hex-mode').checked,minimums=selection.display==='minimums';
    $('legend-title').textContent=minimums?(isHex?'Minimum status':'Residents meeting all minimums'):'Combined benefits score';
-   $('legend-rule').textContent=profileLabels[selection.profile]+' · '+modeLabels[selection.mode]+' · '+selection.minutes+' minutes'+(selection.mode==='drive'&&selection.jobSensitivity?' · jobs: 30-minute sensitivity':'');
+   $('legend-rule').textContent=profileLabels[selection.profile]+' · '+modeLabels[selection.mode]+' · '+scoringTimes();
    $('legend').innerHTML=minimums&&isHex?Object.entries(statusLabels).map(([key,label])=>`<div class="legend-row"><span class="swatch" style="background:${statusColors[key]}"></span>${label}</div>`).join(''):
      `<div class="score-gradient" aria-label="Continuous scale from 0 to 100"></div><div class="gradient-labels"><span>0${minimums?'%':''}</span><span>50${minimums?'%':''}</span><span>100${minimums?'%':''}</span></div>`+
      (isHex?'<p class="small">Orange dashed outline: below a minimum. Gray: incomplete. Color shows the score; it does not establish that minimums are met.</p>':'<p class="small">Tract means use complete locations only. Inspect a tract for complete, below-minimum and missing-data shares.</p>');
@@ -283,17 +299,23 @@ async function init(){
   $('traffic-source-note').textContent=`TxDOT extraction ${[].concat(metadata.traffic.extract_dates||[]).join(', ')}. The source does not specify the observation year of each traffic count.`;
   $('boundary-note').textContent=`City of Austin GIS · ${metadata.boundary.snapshot} · full- and limited-purpose limits`;
   $('hex-coverage').textContent=fmt(metadata.boundary.hex_coverage_share*100,1)+'%';
-  setupBenefitControls();for(const b of document.querySelectorAll('.explorer button,.explorer input'))b.disabled=false;
-  renderMap();status('Search an address, try an example, or click a hexagon.');
+  setupBenefitControls();
+  renderMap();
+  $('benefit-settings').disabled=false;
+  for(const b of document.querySelectorAll('.explorer button,.explorer input'))b.disabled=false;
+  status('Search an address, try an example, or click a hexagon.');
  }catch(error){status('The map data could not be loaded. Reload the page to try again.',true);profileFrame('Map unavailable','Loading error',`<p>${esc(error.message)}</p><p>Serve this site over HTTP or use its GitHub Pages URL.</p>`);console.error(error);}
 }
 function setupBenefitControls(){
  const spec=benefitData.spec;
  for(const [key,label] of Object.entries(profileLabels))$('basket').add(new Option(key==='supportive'?'Adult PSH—provisional':label,key));
  $('basket').value=selection.profile;
- function setBudget(){
+ $('travel-mode').value=selection.mode;
+ $('benefit-display').value=selection.display;
+ $('job-sensitivity').checked=selection.jobSensitivity;
+ Object.assign(explorerMinutes,spec.defaults);
+ function setBudgetOptions(){
    $('time-budget').replaceChildren(...spec.budgets[selection.mode].map(v=>new Option(v+' min',v)));
-   selection.minutes=spec.defaults[selection.mode];$('time-budget').value=selection.minutes;
  }
  function weightsUI(){
    const preset=combinedData.spec.presets[selection.profile],raw=selection.weights||preset;
@@ -311,7 +333,6 @@ function setupBenefitControls(){
    const names=spec.profiles[selection.profile].map(key=>spec.destinations[key]);
    $('group-note').textContent=names.join(' · ')+(selection.profile==='supportive'?'. Partial service inventory.':'')+
      (selection.mode==='walk_transit'?' · Morning transit coverage.':'');
-   $('budget-note').textContent=`Destinations and jobs: ${spec.defaults[selection.mode]} minutes ${modeLabels[selection.mode].toLowerCase()}.`;
  }
  function update(){
    note();weightsUI();refreshAssessments();renderMap();if(refreshProfile)refreshProfile();
@@ -325,13 +346,12 @@ function setupBenefitControls(){
    }
    update();
  });
- $('travel-mode').addEventListener('change',e=>{selection.mode=e.target.value;setBudget();update();});
- $('time-budget').addEventListener('change',e=>{selection.minutes=Number(e.target.value);update();});
- $('benefit-display').addEventListener('change',e=>{
-   selection.display=e.target.value;
-   if(combinedView())setBudget();
+ $('travel-mode').addEventListener('change',e=>{selection.mode=e.target.value;setBudgetOptions();update();});
+ $('time-budget').addEventListener('change',e=>{
+   if(exploringDestinations())explorerMinutes[selection.mode]=Number(e.target.value);
    update();
  });
+ $('benefit-display').addEventListener('change',e=>{selection.display=e.target.value;update();});
  $('job-sensitivity').addEventListener('change',e=>{selection.jobSensitivity=e.target.checked;update();});
  for(const k of ['destinations','jobs','education'])$('weight-'+k).addEventListener('change',()=>{
    selection.weights=Object.fromEntries(['destinations','jobs','education'].map(n=>{
@@ -339,7 +359,7 @@ function setupBenefitControls(){
    }));update();
  });
  $('reset-weights').addEventListener('click',()=>{selection.weights=null;update();});
- setBudget();weightsUI();note();
+ setBudgetOptions();weightsUI();note();
 }
 $('about-open').addEventListener('click',()=>$('about').showModal());$('about-close').addEventListener('click',()=>$('about').close());
 init();

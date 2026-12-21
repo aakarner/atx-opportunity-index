@@ -96,9 +96,9 @@ export function benefitProfile(row,selection,spec,isHex,zones,point,series,jobBe
     (isHex && (s.unit==='acres' || (s.scenario.endsWith('_nearest') &&
       !s.measure_id.endsWith('__1') && !s.scenario.endsWith('_third_nearest'))))));
   const fields=details.map(s=>`<div><dt>${esc(s.label)}</dt><dd>${number(row?.[s.field])} ${esc(s.unit)}</dd></div>`).join('');
-  const jobMinutes=mode==='drive'?15:45;
-  const totalJobs=mode==='drive'?row?.drive__jobs_cumulative__total_jobs__15:jobBenchmark?.jobs_total;
-  const lowWageJobs=mode==='drive'?row?.drive__jobs_cumulative__low_wage_jobs__15:jobBenchmark?.jobs_low;
+  const jobMinutes=selection.jobMinutes??spec.defaults[mode];
+  const totalJobs=mode==='drive'?row?.[`drive__jobs_cumulative__total_jobs__${jobMinutes}`]:jobBenchmark?.jobs_total;
+  const lowWageJobs=mode==='drive'?row?.[`drive__jobs_cumulative__low_wage_jobs__${jobMinutes}`]:jobBenchmark?.jobs_low;
   return `<section class="metric-block"><div class="metric-label">${esc(profileLabels[profile])} · ${esc(modeLabels[mode])}</div>
     <div class="metric-value">${number(count)} / ${names.length}</div><div class="metric-unit">${isHex?'Destination types reached':'Resident-weighted mean types reached'} within ${minutes} minutes</div>
     <dl class="components">${components}</dl>
