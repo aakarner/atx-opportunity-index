@@ -1,11 +1,11 @@
 import {indexBurdens,assessBurden,burdenStyle,burdenColor,burdenLegend,burdenComponentLabels,burdenProfile,tractBurdenValue,tractBurdenLegend,tractBurdenProfile} from './combined-burdens.mjs';
 import {medianScore,scoreGroup,scoreGroups,thresholdFlags} from './score-comparison.mjs';
-import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,jobRule,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels} from './combined-benefits.mjs';
+import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels} from './combined-benefits.mjs';
 import {finite, locate, candidates, escapeHTML as esc} from './logic.mjs';
 import {profileLabels, modeLabels, records, basketColor, palette, differenceColors, benefitProfile, schoolAssignment} from './benefits.mjs';
 let benefitData, schools, benefitHex, benefitTracts, benefitSeries, refreshProfile;
 let combinedData, combinedOrigins, tractWeights, tractCoverage, assessments=new Map(), tractAssessments=new Map();
-const selection={profile:'families',mode:'walk_transit',display:'combined',weights:null,jobSensitivity:false};
+const selection={profile:'families',mode:'walk_transit',display:'combined',weights:null};
 const explorerMinutes={};
 const DATA_VERSION='local';
 const $=id=>document.getElementById(id), fmt=(v,d=0)=>finite(v)?v.toLocaleString('en-US',{maximumFractionDigits:d}):'Unavailable';
@@ -27,7 +27,7 @@ const geocoder='https://maps.austintexas.gov/arcgis/rest/services/Geocode/COA_Lo
 const emptyProfile=$('profile').innerHTML;
 const combinedView=()=>['combined','minimums'].includes(selection.display);
 const exploringDestinations=()=>dimension==='benefits' && !combinedView();
-const jobScenario=()=>selection.mode==='walk_transit'?'transit':selection.jobSensitivity?'drive30':'drive';
+const jobScenario=()=>selection.mode==='walk_transit'?'transit':'drive';
 function refreshAssessments(){
  assessments=new Map();tractAssessments=new Map();
  if(combinedData.spec.presets[selection.profile]){
@@ -150,23 +150,16 @@ function applyBreakpoints(){
  const profile=$('score-comparison');
  if(profile)profile.innerHTML=comparisonProfile(profile.dataset.id);
 }
-function scoringTimes(){
- const {minutes,jobMinutes}=selection;
- return minutes===jobMinutes
-   ? `${minutes} minutes for destinations and jobs`
-   : `${minutes} minutes for destinations and ${jobMinutes} minutes for jobs`;
-}
+const scoringTimes=()=>`${benefitData.spec.defaults[selection.mode]} minutes for destinations and jobs`;
 function renderTravelControls(){
  const {mode}=selection,exploring=exploringDestinations(),budget=$('time-budget');
  // Only the two destination views use the remembered time for each mode.
  selection.minutes=exploring?explorerMinutes[mode]:benefitData.spec.defaults[mode];
- selection.jobMinutes=jobRule(jobScenario(),combinedData.spec).minutes;
  budget.value=selection.minutes;
  budget.disabled=!exploring;
- $('job-sensitivity-label').hidden=mode!=='drive'||exploring;
  const where=dimension==='combined'?' under Benefits':'';
  $('budget-note').textContent=exploring
-   ? `This time changes destination counts only. Job access uses ${selection.jobMinutes} minutes.`
+   ? `This time changes destination counts only. Job access uses ${benefitData.spec.defaults[mode]} minutes.`
    : `Scores and minimums use ${scoringTimes()}. To try other times, choose “Explore destination counts”${where}.`;
 }
 function renderMap(){
@@ -312,7 +305,6 @@ function setupBenefitControls(){
  $('basket').value=selection.profile;
  $('travel-mode').value=selection.mode;
  $('benefit-display').value=selection.display;
- $('job-sensitivity').checked=selection.jobSensitivity;
  Object.assign(explorerMinutes,spec.defaults);
  function setBudgetOptions(){
    $('time-budget').replaceChildren(...spec.budgets[selection.mode].map(v=>new Option(v+' min',v)));
@@ -352,7 +344,6 @@ function setupBenefitControls(){
    update();
  });
  $('benefit-display').addEventListener('change',e=>{selection.display=e.target.value;update();});
- $('job-sensitivity').addEventListener('change',e=>{selection.jobSensitivity=e.target.checked;update();});
  for(const k of ['destinations','jobs','education'])$('weight-'+k).addEventListener('change',()=>{
    selection.weights=Object.fromEntries(['destinations','jobs','education'].map(n=>{
      const value=Number($('weight-'+n).value);return [n,Number.isFinite(value)?Math.max(0,Math.min(100,value)):0];

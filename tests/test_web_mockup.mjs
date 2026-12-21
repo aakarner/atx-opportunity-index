@@ -151,11 +151,17 @@ for(const mode of ['drive','walk_transit']) {
  const expectedJobs=mode==='drive'?source.drive__jobs_cumulative__total_jobs__15:example.row.jobs_total;
  assert.ok(detail.includes(`${expectedJobs.toLocaleString('en-US',{maximumFractionDigits:0})} total within ${chosen.minutes} minutes`));
 }
+const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
+assert.doesNotMatch(html,/job-sensitivity|30-minute driv|1[- ]million[- ]job/i);
 for(const [isHex,source] of [[true,benefitCells.get(example.id)],[false,benefitTracts.get(example.tract.id)]]){
- const chosen={...selection,mode:'drive',minutes:15,jobMinutes:30};
- const detail=benefitProfile(source,chosen,benefits.spec,isHex,schools,null,[]);
- const jobs=key=>source[`drive__jobs_cumulative__${key}_jobs__30`].toLocaleString('en-US',{maximumFractionDigits:0});
- assert.ok(detail.includes('types reached within 15 minutes'));
- assert.ok(detail.includes(`${jobs('low_wage')} low-wage jobs of ${jobs('total')} total within 30 minutes`));
+ const chosen={...selection,mode:'drive',minutes:5};
+ const detail=benefitProfile(source,chosen,benefits.spec,isHex,schools,null,series);
+ const jobs=key=>source[`drive__jobs_cumulative__${key}_jobs__15`].toLocaleString('en-US',{maximumFractionDigits:0});
+ assert.ok(detail.includes('types reached within 5 minutes'));
+ assert.ok(detail.includes(`${jobs('low_wage')} low-wage jobs of ${jobs('total')} total within 15 minutes`));
+ assert.match(detail,/All jobs within 15 minutes/);
+ assert.doesNotMatch(detail,/jobs within 30 minutes/i);
+ const transit=benefitProfile(source,selection,benefits.spec,isHex,schools,null,series,example.row);
+ assert.match(transit,/All jobs within 30 minutes/);
 }
-console.log('Default job summaries and 30-minute driving job sensitivity verified.');
+console.log('Public job summaries, driving details and transit breakdowns verified.');

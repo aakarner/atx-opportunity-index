@@ -67,16 +67,16 @@ export function combinedStyle(result,display='combined',tract=false){
   weight:status==='below'?1.8:.6,dashArray:status==='below'?'3 2':null,fillOpacity:.88};
 }
 export function combinedProfile(a,profile,scenario,custom=false){
- if(!a)return '';
+ const label={drive:'15-minute driving',transit:'45-minute transit/walking'}[scenario];
+ if(!a||!label)return '';
  return `<section class="combined-score" aria-label="Combined benefits assessment">
   <div class="metric-label">Combined benefits · ${custom?'Custom weights':'Preset weights'}</div>
   <div class="metric-value">${finite(a.score)?fmt(a.score)+' <small>/ 100</small>':'Unavailable'}</div>
   <div class="minimum-status ${a.status}">${statusLabels[a.status]}</div>
-  <p class="small">${scenario==='transit'?'45-minute transit/walking':scenario==='drive'?'15-minute driving':'Driving job sensitivity'} assessment. Destination explorer controls do not change this score.</p>
+  <p class="small">${label} assessment. Destination explorer controls do not change this score.</p>
   ${a.invalidWeights?'<p class="notice">Enter a positive weight for at least one applicable domain.</p>':''}
   ${a.failed.length?`<p class="minimum-reason">Below minimum: ${a.failed.map(k=>domainLabels[k]).join(', ')}.</p>`:''}
   ${a.missing.length?`<p class="minimum-reason">Missing required data: ${a.missing.map(k=>domainLabels[k]).join(', ')}. No combined score is assigned.</p>`:''}
-  ${scenario==='drive30'?'<p class="notice">Job sensitivity: 30-minute driving access, full credit at 1 million jobs. Destinations retain the 15-minute budget. This does not override the default assessment.</p>':''}
   <div class="domain-scores">${Object.entries(a.domains).map(([k,d])=>`<div class="domain-score"><div><strong>${domainLabels[k]}</strong><span>${fmt(d.points)} points · ${a.weights?fmt(100*a.weights[k])+'%':'—'}</span></div>
    <p>${esc(d.detail)}</p><p class="small">${esc(d.minimum)} · <strong>${d.missing?'Unavailable':d.passes?'Meets minimum':'Below minimum'}</strong></p>
    ${d.smallSample?'<p class="notice">Small sample: fewer than 20 evaluated tests in at least one subject. Score retained.</p>':''}</div>`).join('')}</div>

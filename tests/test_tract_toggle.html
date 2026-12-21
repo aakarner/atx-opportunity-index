@@ -17,7 +17,7 @@
     // Inspect the initial markup independently of how quickly the iframe fetches its data.
     const html = await (await fetch('../site/index.html')).text();
     const initial = new DOMParser().parseFromString(html, 'text/html');
-    for (const id of ['basket', 'travel-mode', 'time-budget', 'benefit-display', 'job-sensitivity']) {
+    for (const id of ['basket', 'travel-mode', 'time-budget', 'benefit-display']) {
       check(initial.getElementById(id).matches(':disabled'), id + ' enabled before the map is ready');
     }
     const {counts} = await (await fetch('../site/assets/metadata.json')).json();
@@ -148,16 +148,17 @@
     choose('travel-mode', 'drive');
     checkBudget(15, false);
     check(byId('basket').value === 'general' && byId('map-count').textContent.includes('477 meet all minimums'), 'All destinations driving minimum');
-    byId('job-sensitivity').click();
-    checkBudget(15, false);
-    const jobNote = () => byId('budget-note').textContent.includes('15 minutes for destinations and 30 minutes for jobs');
-    check(jobNote() && byId('legend-rule').textContent.includes('30 minutes for jobs'), 'Driving job time missing from controls or legend');
-    check(profile.textContent.includes('total within 30 minutes by driving'), 'Employment detail uses the wrong driving time');
+    function checkDrivingJobs() {
+      check(!byId('job-sensitivity') && !byId('job-sensitivity-label'), 'Unexpected job sensitivity control');
+      check(byId('budget-note').textContent.includes('15 minutes for destinations and jobs'), 'Incorrect driving budget');
+      check(profile.textContent.includes('total within 15 minutes by driving'), 'Incorrect driving job summary');
+      check(!profile.textContent.includes('jobs within 30 minutes'), 'Driving sensitivity in job breakdown');
+    }
+    checkDrivingJobs();
+    check(byId('legend-rule').textContent.includes('15 minutes for destinations and jobs'), 'Incorrect driving legend');
     byId('combined').click();
     checkBudget(15, false);
-    check(jobNote(), 'Combined view lost the driving job time');
-    byId('job-sensitivity').click();
-    check(!jobNote() && profile.textContent.includes('total within 15 minutes by driving'), 'Default driving time not restored');
+    checkDrivingJobs();
     checkComparisonFills();
     check(byId('map-count').textContent.includes('874 of 1,029'), 'All destinations combined map');
     toggle.click();
@@ -170,6 +171,7 @@
     checkBudget(5, true);
     doc.querySelector('[data-example="2"]').click();
     check(profile.textContent.includes('types reached within 5 minutes'), 'Profile lost the exploratory driving time');
+    check(profile.textContent.includes('total within 15 minutes by driving'), 'Explorer changed the driving job budget');
     byId('combined').click();
     checkBudget(15, false);
     check(profile.textContent.includes('types reached within 15 minutes'), 'Combined profile used exploratory driving time');
