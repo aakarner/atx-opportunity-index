@@ -55,6 +55,7 @@ assert.deepEqual(benefits.spec.profiles.families,['grocery','childcare','park','
 // The nearest clinic is within 45 minutes. The third is 55 minutes away.
 assert.equal(centerClinicOrigin.walk_transit_45_families,5);
 assert.ok(transitDetail('families').includes('<dt>Urgent care/clinics</dt><dd>41 min · within</dd>'));
+assert.deepEqual(benefits.spec.budgets.drive,[5,10,15]);
 assert.deepEqual(benefits.spec.budgets.walk_transit,[15,30,45,60]);
 assert.deepEqual(benefits.spec.third_nearest,{
  grocery:'grocery_third_nearest',urgent_care:'urgent_care_clinic_third_nearest'
@@ -150,4 +151,11 @@ for(const mode of ['drive','walk_transit']) {
  const expectedJobs=mode==='drive'?source.drive__jobs_cumulative__total_jobs__15:example.row.jobs_total;
  assert.ok(detail.includes(`${expectedJobs.toLocaleString('en-US',{maximumFractionDigits:0})} total within ${chosen.minutes} minutes`));
 }
-console.log('Aligned 15-minute driving / 45-minute transit defaults and job summary sources verified.');
+for(const [isHex,source] of [[true,benefitCells.get(example.id)],[false,benefitTracts.get(example.tract.id)]]){
+ const chosen={...selection,mode:'drive',minutes:15,jobMinutes:30};
+ const detail=benefitProfile(source,chosen,benefits.spec,isHex,schools,null,[]);
+ const jobs=key=>source[`drive__jobs_cumulative__${key}_jobs__30`].toLocaleString('en-US',{maximumFractionDigits:0});
+ assert.ok(detail.includes('types reached within 15 minutes'));
+ assert.ok(detail.includes(`${jobs('low_wage')} low-wage jobs of ${jobs('total')} total within 30 minutes`));
+}
+console.log('Default job summaries and 30-minute driving job sensitivity verified.');

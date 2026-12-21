@@ -14,6 +14,12 @@
   }
 
   try {
+    // Inspect the initial markup independently of how quickly the iframe fetches its data.
+    const html = await (await fetch('../site/index.html')).text();
+    const initial = new DOMParser().parseFromString(html, 'text/html');
+    for (const id of ['basket', 'travel-mode', 'time-budget', 'benefit-display', 'job-sensitivity']) {
+      check(initial.getElementById(id).matches(':disabled'), id + ' enabled before the map is ready');
+    }
     const {counts} = await (await fetch('../site/assets/metadata.json')).json();
     if (frame.contentDocument.readyState !== 'complete' || !frame.contentDocument.getElementById('map')) {
       await new Promise(resolve => frame.addEventListener('load', resolve, {once: true}));
@@ -33,6 +39,13 @@
       });
     }
 
+    const budget = byId('time-budget');
+    function checkBudget(minutes, editable) {
+      check(budget.getClientRects().length && budget.value === String(minutes), 'Expected a visible ' + minutes + '-minute budget');
+      check(budget.matches(':enabled') === editable, 'Unexpected budget availability at ' + minutes + ' minutes');
+    }
+    check(byId('travel-mode').matches(':enabled'), 'Travel mode still disabled after loading');
+    checkBudget(45, false);
     const toggle = byId('hex-mode');
     const paths = () => [...byId('map').querySelectorAll('path.leaflet-interactive')];
     const opacity = path => Number(frame.contentWindow.getComputedStyle(path).fillOpacity);
@@ -102,21 +115,27 @@
     check(!flags.checked && outlines().length === 0, 'Switching off flags must remove outlines');
     byId('benefits').click();
     function choose(id, value) {
+      check(byId(id).matches(':enabled'), id + ' unexpectedly disabled');
       byId(id).value = value;
       byId(id).dispatchEvent(new Event('change'));
     }
     choose('benefit-display', 'count');
+    check([...budget.options].map(o => o.value).join(',') === '15,30,45,60', 'Wrong transit options');
     choose('time-budget', '15');
-    check(!byId('time-budget-label').hidden && byId('legend-rule').textContent.includes('Transit + walk · 15 minutes'), '15-minute transit map unavailable');
+    checkBudget(15, true);
+    check(byId('legend-rule').textContent.includes('Transit + walk · 15 minutes'), '15-minute transit map unavailable');
     doc.querySelector('[data-example="2"]').click();
     const profile = byId('profile');
     check(profile.innerText.includes('within 15 minutes') && profile.innerText.includes('26 min') && profile.innerText.includes('40 min'), 'East Austin transit detail');
     choose('travel-mode', 'drive');
+    check([...budget.options].map(o => o.value).join(',') === '5,10,15', 'Wrong driving options');
+    checkBudget(15, true);
     check(profile.innerText.includes('5.3 min') && profile.innerText.includes('11.5 min'), 'East Austin driving detail');
+    choose('time-budget', '5');
     choose('travel-mode', 'walk_transit');
-    choose('time-budget', '15');
+    checkBudget(15, true);
     choose('benefit-display', 'combined');
-    check(byId('time-budget-label').hidden && byId('time-budget').value === '45', 'Combined transit budget changed');
+    checkBudget(45, false);
     check(byId('group-note').textContent.includes('Urgent care/clinics'), 'Missing family clinic in destination list');
     check(profile.innerText.includes('At least 4 of 5 types, including groceries'), 'Family minimum missing');
     check(profile.innerText.includes('5 of 5 types') && profile.textContent.includes('26 min · within'), 'East Austin family clinic access missing');
@@ -127,8 +146,18 @@
     check(byId('weight-education').disabled && !profile.textContent.includes('Assigned elementary school'), 'Unexpected school requirement');
     choose('benefit-display', 'minimums');
     choose('travel-mode', 'drive');
+    checkBudget(15, false);
     check(byId('basket').value === 'general' && byId('map-count').textContent.includes('477 meet all minimums'), 'All destinations driving minimum');
+    byId('job-sensitivity').click();
+    checkBudget(15, false);
+    const jobNote = () => byId('budget-note').textContent.includes('15 minutes for destinations and 30 minutes for jobs');
+    check(jobNote() && byId('legend-rule').textContent.includes('30 minutes for jobs'), 'Driving job time missing from controls or legend');
+    check(profile.textContent.includes('total within 30 minutes by driving'), 'Employment detail uses the wrong driving time');
     byId('combined').click();
+    checkBudget(15, false);
+    check(jobNote(), 'Combined view lost the driving job time');
+    byId('job-sensitivity').click();
+    check(!jobNote() && profile.textContent.includes('total within 15 minutes by driving'), 'Default driving time not restored');
     checkComparisonFills();
     check(byId('map-count').textContent.includes('874 of 1,029'), 'All destinations combined map');
     toggle.click();
@@ -138,7 +167,21 @@
     choose('basket', 'families');
     check(!byId('weight-education').disabled, 'Family education weight not restored');
     choose('benefit-display', 'difference');
+    checkBudget(5, true);
+    doc.querySelector('[data-example="2"]').click();
+    check(profile.textContent.includes('types reached within 5 minutes'), 'Profile lost the exploratory driving time');
+    byId('combined').click();
+    checkBudget(15, false);
+    check(profile.textContent.includes('types reached within 15 minutes'), 'Combined profile used exploratory driving time');
+    choose('travel-mode', 'walk_transit');
+    checkBudget(45, false);
+    byId('benefits').click();
+    checkBudget(15, true);
+    check(profile.textContent.includes('types reached within 15 minutes'), 'Profile lost the exploratory transit time');
+    choose('travel-mode', 'drive');
+    checkBudget(5, true);
     choose('basket', 'general');
+    checkBudget(5, true);
     check(byId('benefit-display').value === 'count' && byId('benefit-display').querySelector('[value="difference"]').disabled, 'Cannot compare all destinations to itself');
     choose('benefit-display', 'combined');
     check(byId('basket').value === 'general', 'All destinations unexpectedly switched to a different profile');

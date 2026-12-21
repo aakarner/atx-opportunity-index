@@ -18,9 +18,15 @@ groceries, plus the job minimum for the selected mode. Full destination
 credit requires all nine. This profile works in Benefits and Combined,
 on both hexagons and tracts.
 
-You can explore destination counts for any profile or compare a household
-profile with all nine destination types.
-Both destination views offer a 15-minute transit + walk budget. Hexagon details
+Under **Benefits**, choose **Explore destination counts** for any profile or
+**Compare with all destination types** for a household profile. Both views
+offer 5, 10 or 15 minutes driving and 15, 30, 45 or 60 minutes by transit
+and walking. They remember your last choice for each mode until you reload.
+
+The combined benefit score, minimum status and **Combined** map show a fixed
+destination budget of 15 minutes driving or 45 minutes by transit and walking.
+The optional 30-minute drive applies only to jobs. The controls and location
+profile show the job time in use. Hexagon details
 show third-nearest grocery and urgent care/clinic times for the selected mode.
 These times are informational and leave scores and minimums unchanged.
 Elementary assignments use the selected point for address profiles and the
