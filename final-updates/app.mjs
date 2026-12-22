@@ -1,13 +1,13 @@
-import {indexBurdens,assessBurden,burdenStyle,burdenColor,burdenLegend,burdenComponentLabels,burdenProfile,tractBurdenValue,tractBurdenLegend,tractBurdenProfile} from './combined-burdens.mjs?v=e0396a218c36';
+import {indexBurdens,assessBurden,burdenStyle,burdenColor,burdenLegend,burdenComponentLabels,burdenProfile,tractBurdenValue,tractBurdenLegend,tractBurdenProfile} from './combined-burdens.mjs?v=788c0a5d8090';
 import {medianScore,scoreGroup,scoreGroups,thresholdFlags} from './score-comparison.mjs?v=e4bdbd2760e0';
-import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels} from './combined-benefits.mjs?v=d088619e7df4';
+import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels} from './combined-benefits.mjs?v=9416a65189ef';
 import {finite, locate, candidates, escapeHTML as esc} from './logic.mjs?v=e2b7c16e95d7';
 import {profileLabels, modeLabels, records, basketColor, palette, differenceColors, benefitProfile, schoolAssignment} from './benefits.mjs?v=a062731c935c';
 let benefitData, schools, benefitHex, benefitTracts, benefitSeries, refreshProfile;
 let combinedData, combinedOrigins, tractWeights, tractCoverage, assessments=new Map(), tractAssessments=new Map();
 const selection={profile:'families',mode:'walk_transit',display:'combined',weights:null};
 const explorerMinutes={};
-const DATA_VERSION='546337ce269d';
+const DATA_VERSION='a7a6d6fd6008';
 const $=id=>document.getElementById(id), fmt=(v,d=0)=>finite(v)?v.toLocaleString('en-US',{maximumFractionDigits:d}):'Unavailable';
 const mapViews=['benefits','burdens','combined'];
 let map, metadata, tracts, city, hexes, tractLayer, hexLayer, selected, controller, searchSequence=0;
@@ -87,30 +87,30 @@ function showHex(lon,lat,label,zoom=true,matchType=''){
    enablePrint();
  };
  refreshProfile();status(note||'Hexagon selected. The profile shows its component values and flags.',!!note);
- if(zoom)map.setView([lat,lon],14,{animate:false});
+ if(zoom)map.setView([lat,lon],15,{animate:false});
  if(window.innerWidth<=1000)$('profile').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function showTract(feature,latlng){
- clearSelection();cancelSearch();status('Tract selected. Search an address for its hexagon profile.');const p=feature.properties;L.geoJSON(feature,{style:{color:'#243f50',weight:3,fillOpacity:.04},interactive:false}).addTo(selected);
+ clearSelection();cancelSearch();status('Tract selected. Search an address for its hexagon profile.');const p=feature.properties;L.geoJSON(feature,{pane:'selection',style:{color:'#243f50',weight:3,fillOpacity:.04},interactive:false}).addTo(selected);
  profileFrame('Tract '+p.id,'Tract profile',`${values(p,false)}${p.access_method.includes('fallback')?'<p class="notice">Access uses a fallback aggregation method for this tract. See component detail.</p>':''}<p class="small">Values can vary within the city-clipped tract.</p><button id="inspect-point">Inspect hexagon at this point</button>`);
  refreshProfile=()=>showTract(feature,latlng);
  $('inspect-point').addEventListener('click',()=>showHex(latlng.lng,latlng.lat,'Selected map location',false));enablePrint();
  if(window.innerWidth<=1000)$('profile').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function style(row){
- if(dimension==='combined')return {fillColor:scoreGroups[groupFor(row.id)].color,fillOpacity:.82,color:'#fff',weight:.6,dashArray:null};
+ if(dimension==='combined')return {fillColor:scoreGroups[groupFor(row.id)].color,color:'#fff',weight:.6,dashArray:null};
  if(dimension==='benefits' && combinedView()){
    const tract=tractAssessments.has(row.id);
    return combinedStyle(tract?tractAssessments.get(row.id):assessments.get(row.id),selection.display,tract);
  }
 
  if(dimension==='burdens'){
-   if(tractCoverage.has(row.id))return {fillColor:burdenColor(tractBurdenValue(burdenIndex.tracts.primary.get(row.id),burdenMeasure)),color:'#607b80',weight:.7,dashArray:null,fillOpacity:.82};
+   if(tractCoverage.has(row.id))return {fillColor:burdenColor(tractBurdenValue(burdenIndex.tracts.primary.get(row.id),burdenMeasure)),color:'#607b80',weight:.7,dashArray:null};
    return burdenStyle(burdenAssessments.get(row.id),burdenMeasure);
  }
  if(dimension==='benefits'){
    const score=benefitTracts.get(row.id)||benefitHex.get(row.id);
-   return {fillColor:basketColor(score,selection,benefitData.spec),fillOpacity:.79,color:'#fff',weight:.7};
+   return {fillColor:basketColor(score,selection,benefitData.spec),color:'#fff',weight:.7};
  }
 
 }
@@ -224,8 +224,9 @@ function renderMap(){
    $('legend').insertAdjacentHTML('beforeend',`<div class="legend-row"><span class="swatch threshold-swatch" aria-hidden="true"></span>${fmt(thresholdLayer.getLayers().length)} hexagons with threshold flags</div>
      <p class="small">A dashed outline marks a missed benefit minimum, at least two high burden components, or both. Select a hexagon for details.</p>`);
  }else if(map.hasLayer(thresholdLayer))map.removeLayer(thresholdLayer);
- tractLayer.setStyle(f=>style(f.properties));hexLayer.setStyle(f=>({...style(f.properties),fillOpacity:.88}));
- if($('hex-mode').checked){if(!map.hasLayer(hexLayer))hexLayer.addTo(map);tractLayer.setStyle({fillOpacity:0});}
+ $('map').classList.toggle('show-hexes',isHex);
+ tractLayer.setStyle(f=>style(f.properties));hexLayer.setStyle(f=>style(f.properties));
+ if(isHex){if(!map.hasLayer(hexLayer))hexLayer.addTo(map);}
  else if(map.hasLayer(hexLayer))map.removeLayer(hexLayer);
  selected.bringToFront();
 }
@@ -243,10 +244,83 @@ async function runSearch(e){
  }catch(error){if(sequence===searchSequence && (error.name!=='AbortError'||timedOut))status('Address search is unavailable. Try again, select an example, or inspect a hexagon on the map.',true);}
  finally{clearTimeout(timeout);if(sequence===searchSequence){$('search').disabled=false;controller=null;}}
 }
+// Switch at a half step so Leaflet's first detail tiles are from level 14.
+const streetZoom=13.5;
+function updateMapScale(){
+ // Preserve citywide patterns and reveal more street detail at neighborhood zooms.
+ const zoom=map.getZoom(),opacity=Math.max(.4,Math.min(.66,.66-.055*(zoom-11)));
+ document.documentElement.style.setProperty('--area-opacity',String(opacity));
+ $('map').classList.toggle('overview',zoom<streetZoom);
+ $('map').classList.toggle('show-routes',zoom>=9 && zoom<streetZoom);
+ $('map').classList.toggle('regional',zoom<9.75);
+ $('map').classList.toggle('compact-routes',zoom<10.25);
+ $('map').classList.toggle('closer-routes',zoom>=11.75);
+}
+function addOverview(context){
+ const features=kind=>context.features.filter(f=>f.properties.kind===kind);
+ // County context sits behind the scores so it cannot obscure a hex or tract.
+ const region={pane:'region',interactive:false};
+ L.geoJSON(features('county'),{...region,style:{stroke:false,fillColor:'#f9fbfc',fillOpacity:1}}).addTo(map);
+ L.geoJSON(features('boundary'),{...region,style:{className:'county-boundary',color:'#859aa5',weight:1.35,dashArray:'6 4'}}).addTo(map);
+ // A separate, noninteractive pane keeps roads above both geographies,
+ // including when the user removes and re-adds the hex layer.
+ const reference={pane:'reference',interactive:false,smoothFactor:.5};
+ const water=features('water'),roads=features('road');
+ L.geoJSON(water,{...reference,style:{className:'major-water',color:'#81afe0',weight:.9,fillColor:'#abcdf1',fillOpacity:.77}}).addTo(map);
+ L.geoJSON(roads,{...reference,style:{className:'road-casing',color:'#fff',weight:2.8,opacity:.88}}).addTo(map);
+ L.geoJSON(roads,{...reference,style:{className:'major-road',color:'#405969',weight:1.15,opacity:.93}}).addTo(map);
+
+ // TxDOT centerline vertices from scripts/aadt.
+ const labels=[
+   ['I-35',30.39660,-97.67220],['I-35',30.20618,-97.75781,'secondary'],
+   ['MoPac',30.33989,-97.75401],['Loop 360',30.30413,-97.82581,'secondary'],
+   ['US 183',30.44487,-97.78765,'secondary'],['US 183',30.25280,-97.68011,'secondary'],
+   ['US 290',30.23534,-97.85263],['US 290',30.33034,-97.62968],
+   ['SH 45',30.47808,-97.73106,'secondary'],['SH 71',30.20252,-97.63881,'secondary'],
+   ['SH 130',30.27928,-97.58402],
+   ['I-35',30.31020,-97.70990,'closer'],['MoPac',30.27160,-97.77336,'closer'],
+   ['US 183',30.34266,-97.70365,'closer'],['US 290',30.22895,-97.78607,'closer'],
+   ['SH 71',30.21386,-97.72508,'closer']
+ ];
+ function label(name,lat,lon,className,pane='routes'){
+   const icon=L.divIcon({className,html:`<span>${name}</span>`,iconSize:[0,0]});
+   L.marker([lat,lon],{icon,pane,keyboard:false,interactive:false}).addTo(map);
+ }
+ for(const [name,lat,lon,level=''] of labels)label(name,lat,lon,'route-label '+level);
+ // Match the reference points in scripts/map_benefit_burden_scores.R.
+ label('Downtown',30.2672,-97.7431,'place-label');
+ label('AUS Airport',30.1975,-97.6664,'place-label below');
+ // Put county names in open areas on their side of the line.
+ const counties=[
+   ['Williamson',30.521,-97.515],['Travis',30.396,-97.52],
+   ['Hays',30.105,-97.91],['Bastrop',30.105,-97.535]
+ ];
+ for(const [name,lat,lon] of counties)label(name+' County',lat,lon,'county-label','region');
+ // Census 2024 Texas place internal points, rounded for the overview.
+ const neighbors=[
+   ['Cedar Park',30.5102,-97.8186],['Round Rock',30.5261,-97.6635,'east'],
+   ['Pflugerville',30.4478,-97.6021,'west'],['Manor',30.3542,-97.5583],
+   ['Bee Cave',30.3077,-97.9626,'east'],['Buda',30.0804,-97.8557]
+ ];
+ for(const [name,lat,lon,offset=''] of neighbors)label(name,lat,lon,'neighbor-label '+offset);
+}
+function addBasemap({provider,url,attribution}){
+ const carto=provider==='CARTO Positron' && url.includes('/light_all/');
+ const options={minZoom:streetZoom,maxZoom:19,attribution};
+ document.body.classList.toggle('osm-basemap',!carto);
+ if(!carto){
+   L.tileLayer(url,options).addTo(map);
+   return;
+ }
+ // Both layers use the same configured CARTO host and key.
+ const tiles=style=>url.replace('/light_all/','/'+style+'/').replace('{y}.png','{y}{r}.png');
+ L.tileLayer(tiles('dark_nolabels'),{...options,className:'road-base'}).addTo(map);
+ L.tileLayer(tiles('light_only_labels'),{minZoom:streetZoom,maxZoom:19,pane:'roadLabels'}).addTo(map);
+}
 async function init(){
  for(const b of document.querySelectorAll('.explorer button,.explorer input'))b.disabled=true;
  try{
-  const data=await Promise.all(['metadata.json','hexagons.json','tracts.geojson','city.geojson','benefits.json','school-zones.geojson','combined-benefits.json','combined-burdens.json'].map(async f=>{const r=await fetch('assets/'+f+'?v='+DATA_VERSION);if(!r.ok)throw Error('Could not load '+f);return r.json();}));
+  const data=await Promise.all(['metadata.json','hexagons.json','tracts.geojson','city.geojson','benefits.json','school-zones.geojson','combined-benefits.json','combined-burdens.json','map-context.geojson'].map(async f=>{const r=await fetch('assets/'+f+'?v='+DATA_VERSION);if(!r.ok)throw Error('Could not load '+f);return r.json();}));
   [metadata,,tracts,city]=data;hexes=new Map(data[1].map(r=>[r.id,r]));
   benefitData=data[4];schools=data[5];combinedData=data[6];
   burdenIndex=indexBurdens(data[7],[...hexes.keys()],tracts.features.map(f=>f.properties.id));refreshBurdenAssessments();
@@ -260,20 +334,27 @@ async function init(){
   if([...hexes.keys()].some(id=>!benefitHex.has(id))||tracts.features.some(f=>!benefitTracts.has(f.properties.id)))throw Error('Benefit geography mismatch');
   if(metadata.schema_version!==2||typeof L==='undefined'||typeof h3==='undefined')throw Error('Map library or data version unavailable');
   map=L.map('map',{zoomControl:true,minZoom:8,maxZoom:19,zoomSnap:.25});
-  for(const [name,z] of [['thresholdFlags',465],['selection',470]]){const pane=map.createPane(name);pane.style.zIndex=z;pane.style.pointerEvents='none';}
+  for(const [name,z] of [['region',350],['reference',450],['thresholdFlags',465],['roadLabels',466],['routes',467],['selection',470]]){const pane=map.createPane(name);pane.style.zIndex=z;pane.style.pointerEvents='none';}
   let basemap={url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'};
   try{const r=await fetch('assets/basemap.json');if(r.ok){const configured=await r.json();if(configured.provider==='CARTO Positron' && configured.url.startsWith('https://basemaps.cartocdn.com/'))basemap=configured;}}catch{/* Source-only previews can use OpenStreetMap. */}
-  document.body.classList.toggle('osm-basemap',basemap.provider!=='CARTO Positron');
-  L.tileLayer(basemap.url,{maxZoom:19,attribution:basemap.attribution}).addTo(map);
-  tractLayer=L.geoJSON(tracts,{style:f=>style(f.properties),onEachFeature:(f,l)=>{l.bindTooltip(()=>`Tract ${esc(f.properties.id)}`,{sticky:true});l.on('click',e=>{$('hex-mode').checked?showHex(e.latlng.lng,e.latlng.lat,'Selected map location',false):showTract(f,e.latlng);});}}).addTo(map);
-  L.geoJSON(city,{style:{color:'#71868f',weight:1.4,fill:false,dashArray:'4 4'},interactive:false}).addTo(map);
+  addBasemap(basemap);
+  addOverview(data[8]);
+  tractLayer=L.geoJSON(tracts,{className:'map-tract',style:f=>style(f.properties),onEachFeature:(f,l)=>{l.bindTooltip(()=>`Tract ${esc(f.properties.id)}`,{sticky:true});l.on('click',e=>{$('hex-mode').checked?showHex(e.latlng.lng,e.latlng.lat,'Selected map location',false):showTract(f,e.latlng);});}}).addTo(map);
+  L.geoJSON(city,{className:'city-boundary',style:{color:'#71868f',weight:1.4,fill:false,dashArray:'4 4'},interactive:false}).addTo(map);
   const hexFeatures=[...hexes.values()].map(row=>({type:'Feature',properties:row,geometry:{type:'Polygon',coordinates:[h3.cellToBoundary(row.id,true)]}}));
-  hexLayer=L.geoJSON(hexFeatures,{onEachFeature:(f,l)=>l.on('click',e=>showHex(e.latlng.lng,e.latlng.lat,'Selected map location',false))});
+  hexLayer=L.geoJSON(hexFeatures,{className:'map-hex',onEachFeature:(f,l)=>l.on('click',e=>showHex(e.latlng.lng,e.latlng.lat,'Selected map location',false))});
   thresholdLayer=L.geoJSON(null,{pane:'thresholdFlags',interactive:false,style:f=>({
     className:'threshold-outline',fill:false,color:'#29222f',weight:1.8,dashArray:'4 3'
   })});
   selected=L.featureGroup().addTo(map);
-  const reset=()=>map.fitBounds(tractLayer.getBounds(),{paddingTopLeft:window.innerWidth>1000?[360,20]:[15,15],paddingBottomRight:window.innerWidth>1000?[340,20]:[15,15]});
+  const reset=()=>{
+    // Reserve room for the outer labels between the two floating panels.
+    const desktop=window.innerWidth>1000;
+    const left=desktop?document.querySelector('.explorer').getBoundingClientRect().right:0;
+    const right=desktop?window.innerWidth-document.querySelector('.profile-column').getBoundingClientRect().left:0;
+    map.fitBounds(tractLayer.getBounds(),{paddingTopLeft:[left+40,32],paddingBottomRight:[right+50,24]});
+  };
+  map.on('zoomend',updateMapScale);
   reset();$('reset-view').addEventListener('click',reset);
   map.on('click',e=>{if($('hex-mode').checked)showHex(e.latlng.lng,e.latlng.lat,'Selected map location',false);});
   for(const view of mapViews)$(view).addEventListener('click',()=>{dimension=view;renderMap();refreshProfile?.();});
