@@ -42,7 +42,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const directory=process.argv[2];
 const hash=file=>createHash('sha256').update(readFileSync(directory+'/'+file)).digest('hex').slice(0,12);
-const dataVersion=createHash('sha256').update(['metadata.json','hexagons.json','tracts.geojson','city.geojson','benefits.json','school-zones.geojson','combined-benefits.json','combined-burdens.json'].map(f=>hash('assets/'+f)).join('')).digest('hex').slice(0,12);
+const dataVersion=createHash('sha256').update(['metadata.json','hexagons.json','tracts.geojson','city.geojson','benefits.json','school-zones.geojson','combined-benefits.json','combined-burdens.json','map-context.geojson'].map(f=>hash('assets/'+f)).join('')).digest('hex').slice(0,12);
 const versionImports=code=>code.replace(/from '\.\/([\w-]+\.mjs)'/g,(_,file)=>`from './${file}?v=${hash(file)}'`);
 for(const file of ['benefits.mjs','combined-benefits.mjs','combined-burdens.mjs','score-comparison.mjs']){
   writeFileSync(directory+'/'+file,versionImports(readFileSync(directory+'/'+file,'utf8')));

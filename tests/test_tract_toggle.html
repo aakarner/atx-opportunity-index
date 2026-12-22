@@ -49,6 +49,38 @@
     const toggle = byId('hex-mode');
     const paths = () => [...byId('map').querySelectorAll('path.leaflet-interactive')];
     const opacity = path => Number(frame.contentWindow.getComputedStyle(path).fillOpacity);
+    const pane = name => byId('map').querySelector('.leaflet-' + name + '-pane');
+    const paneStyle = name => frame.contentWindow.getComputedStyle(pane(name));
+    for (const name of ['reference', 'roadLabels', 'routes']) {
+      const layer = paneStyle(name);
+      check(Number(layer.zIndex) > Number(paneStyle('overlay').zIndex) &&
+            Number(layer.zIndex) < Number(paneStyle('selection').zIndex), 'Incorrect ' + name + ' stacking');
+      check(layer.pointerEvents === 'none', name + ' blocks feature selection');
+    }
+    function checkOverview() {
+      const region = paneStyle('region');
+      check(region.display !== 'none' && region.pointerEvents === 'none' &&
+            Number(region.zIndex) < Number(paneStyle('overlay').zIndex), 'County layer must stay behind the data');
+      check(pane('region').querySelector('path.county-boundary') && !pane('region').querySelector('.leaflet-interactive'),
+            'Missing or interactive county lines');
+      const counties = [...pane('region').querySelectorAll('.county-label')].map(label => label.textContent);
+      check(['Travis', 'Williamson', 'Bastrop', 'Hays'].every(name => counties.includes(name + ' County')), 'Missing regional labels');
+      const places = [...pane('routes').querySelectorAll('.place-label')].map(label => label.textContent);
+      check(places.length === 2 && places.includes('Downtown') && places.includes('AUS Airport'), 'Unexpected Austin landmarks');
+      const reference = pane('reference');
+      check(paneStyle('reference').display !== 'none', 'Hidden overview');
+      check(reference.querySelectorAll('path.major-road').length === 8, 'Missing highways');
+      check(reference.querySelector('path.major-water') && !reference.querySelector('.leaflet-interactive'), 'Invalid reference features');
+      check(pane('routes').innerText.includes('I-35') && pane('routes').innerText.includes('Downtown') &&
+            paneStyle('routes').display !== 'none', 'Missing overview labels');
+    }
+    checkOverview();
+    check(!byId('map').querySelector('img.leaflet-tile'), 'Detailed tiles clutter the overview');
+    if (!doc.body.classList.contains('osm-basemap')) {
+      check(pane('roadLabels').querySelector('.leaflet-tile-layer, .leaflet-layer'), 'Missing CARTO label layer');
+    }
+    const overviewOpacity = opacity(doc.querySelector('.map-hex'));
+    check(overviewOpacity > 0 && overviewOpacity < .7, 'Expected lighter overview fills');
     const groupColors = new Set(Object.values(scoreGroups).map(group => group.color));
     function checkComparisonFills() {
       const visible = paths().filter(path => opacity(path) > 0);
@@ -89,6 +121,12 @@
     byId('travel-mode').value = 'walk_transit';
     byId('travel-mode').dispatchEvent(new Event('change'));
     doc.querySelector('[data-example="1"]').click();
+    const localOpacity = opacity(doc.querySelector('.map-hex'));
+    check(localOpacity > 0 && localOpacity < overviewOpacity, 'Street detail did not increase at address zoom');
+    check(paneStyle('routes').display === 'none', 'Overview labels overlap street names');
+    check(paneStyle('region').display === 'none', 'County context should recede at address zoom');
+    check(paneStyle('reference').display === 'none' && pane('tile').querySelector('img.leaflet-tile'), 'Expected street tiles at address zoom');
+    check(pane('selection').querySelector('path'), 'Selected area should appear above road labels');
     const reasons = [...doc.querySelectorAll('#score-comparison .threshold-reasons li')].map(li => li.textContent);
     check(reasons.length === 2 && reasons[0].includes('Jobs') && reasons[1].includes('Sidewalk gaps'), 'Expected both rule explanations for South Austin');
     byId('clear').click();
@@ -102,14 +140,15 @@
       if (view === 'burdens') checkBurdenMeasures(true);
       const tracts = paths();
       check(!toggle.checked && tracts.length === counts.tracts, view + ': expected all tract polygons');
-      check(tracts.every(path => opacity(path) > 0), view + ': transparent tract fills');
+      checkOverview();
+      check(tracts.every(path => opacity(path) > 0 && opacity(path) <= overviewOpacity), view + ': incorrect tract fills');
       if (view === 'combined') {
         const fills = new Set(tracts.map(path => path.getAttribute('fill')));
         check([...groupColors].every(color => fills.has(color)), 'Missing comparison group colors');
       }
       toggle.click();
       check(toggle.checked && tracts.every(path => opacity(path) === 0), view + ': tract fills still visible under hexagons');
-      check(paths().filter(path => opacity(path) > 0).length === counts.hexagons, view + ': missing hexagon fills');
+      check(paths().filter(path => opacity(path) > 0 && opacity(path) <= overviewOpacity).length === counts.hexagons, view + ': incorrect hexagon fills');
     }
     flags.click();
     check(!flags.checked && outlines().length === 0, 'Switching off flags must remove outlines');

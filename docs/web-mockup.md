@@ -2,10 +2,19 @@
 
 The static client in `site/` is designed for GitHub Pages at
 https://aakarner.github.io/atx-opportunity-index/final-updates/ . It uses Leaflet 1.9.4,
-H3-js 4.2.1, CARTO Positron, and the public City of Austin address locator.
+H3-js 4.2.1, CARTO basemaps, and the public City of Austin address locator.
 Vendored browser library licenses are in `site/vendor/`.
 
 ## Map views
+
+The citywide view shows county boundaries behind the hexagons or tracts and
+selected highways, the Colorado River and major lakes above them. Downtown,
+AUS Airport and nearby towns help orient readers. The map hides town names
+at smaller scales to keep the county names legible. Clicks and taps pass
+through these features to the underlying area. Selecting an address or
+example opens a closer view with street names.
+Fill opacity decreases from 66% to 40% as you zoom in. The legend follows
+the same change.
 
 **Benefits** opens on families, using 45 minutes by transit and walking. The
 family destination minimum is four of five types, including groceries. The
@@ -108,7 +117,32 @@ RSEI concentrations are diagnostics, not additive subcomponents of total ToxConc
 Benefits and burdens have separate flags; no net score is computed. See
 `docs/rsei.md` and `accessibility/README.md` for provenance and interpretation.
 
-## CARTO configuration
+## Overview and street detail
+
+The overview uses `site/assets/map-context.geojson`. A subtle shift in the
+background marks Travis County. Dashed lines trace county boundaries, and
+thin white edges help highway lines stand out against the map colors. The
+municipal boundary and the tract outlines under the hexagons appear only
+at street level. The study boundary still applies to all location lookups.
+
+Rebuild the display geometry from the repository root with
+`Rscript scripts/site/build_map_context.R`. The script dissolves the pipeline's
+statewide Census tracts by county before clipping to Austin. It reuses the
+local Census snapshot or downloads it if missing. Other sources include
+TxDOT centerlines in `scripts/aadt/source/` and `scripts/aadt/aadt_austin_only.gpkg`,
+a short stretch of Loop 360 from Austin street data, and selected features
+from `scripts/aadt/water.gpkg`. These simplified segments provide orientation
+and do not enter traffic calculations. Downtown and AUS Airport use the
+coordinates in `scripts/map_benefit_burden_scores.R`. Nearby cities use
+internal points from the 2024 Census Texas places file.
+
+### CARTO configuration
+
+At Leaflet zoom 13.5 and above, detailed street tiles replace the overview
+features. The client uses the configured CARTO URL for two layers. It inverts
+the unlabeled Dark Matter tiles for a light background with distinct street
+lines and draws Positron labels above the data. The overview requests no
+street tiles.
 
 `scripts/site/configure_basemap.R` reads `CARTO_BASEMAP_API_KEY` from the environment
 or an explicitly supplied environment file. The companion displacement repository
