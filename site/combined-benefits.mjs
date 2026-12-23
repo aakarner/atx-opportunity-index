@@ -1,5 +1,6 @@
 import {finite,escapeHTML as esc} from './logic.mjs';
 export const domainLabels={destinations:'Everyday destinations',jobs:'Jobs',education:'Education'};
+export const benefitMeasures={combined:'Combined benefit score',destinations:'Everyday destinations',jobs:'Job access',education:'Elementary school growth'};
 export const statusLabels={meets:'Meets all minimums',below:'Below minimum',incomplete:'Incomplete'};
 export const statusColors={meets:'#26765d',below:'#b65c2e',incomplete:'#87949c'};
 const fmt=(n,d=1)=>finite(n)?n.toLocaleString('en-US',{maximumFractionDigits:d}):'Unavailable';
@@ -13,6 +14,13 @@ export function normalizedWeights(profile,weights,spec){
  return total>0?Object.fromEntries(names.map(k=>[k,raw[k]/total])):null;
 }
 export function jobRule(scenario,spec){return scenario==='transit'?spec.transit:scenario==='drive30'?spec.driving.sensitivity:spec.driving.default;}
+function educationDomain(growth,sample,rule){
+ return {value:growth,points:finite(growth)?100*Math.min(growth/rule.full_credit_growth,1):null,
+  missing:!finite(growth),passes:finite(growth)&&growth>=rule.minimum_growth,
+  detail:`Economically disadvantaged growth: ${fmt(growth,0)}`,
+  minimum:`Minimum ${rule.minimum_growth} · Full credit ${rule.full_credit_growth}`,
+  smallSample:finite(growth)&&finite(sample)&&sample<rule.small_sample_tests_each_subject};
+}
 export function assessBenefits(origin,profile,scenario,spec,baskets,weights=null,school=null){
  const row=origin||{},mode=scenario==='transit'?'transit':'drive',rule=jobRule(scenario,spec);
  const count=row[`${mode}_${profile}`],grocery=row[`${mode}_grocery`],jobs=row[`jobs_${scenario}`];
@@ -21,23 +29,40 @@ export function assessBenefits(origin,profile,scenario,spec,baskets,weights=null
  const domains={
   destinations:{value:count,points:finite(count)?100*count/baskets.profiles[profile].length:null,
    missing:!finite(count)||!finite(grocery),passes:finite(count)&&finite(grocery)&&count>=spec.destination_minimums[profile]&&grocery===1,
-   detail:`${fmt(count,0)} of ${baskets.profiles[profile].length} types; grocery ${!finite(grocery)?'unknown':grocery===1?'reached':'not reached'}`,
+   detail:`${fmt(count,0)} of ${baskets.profiles[profile].length} types · Groceries ${!finite(grocery)?'unknown':grocery===1?'reached':'not reached'}`,
    minimum:`At least ${spec.destination_minimums[profile]} of ${baskets.profiles[profile].length} types, including groceries`},
   jobs:{value:jobs,points:finite(jobs)?100*Math.min(jobs/rule.full_credit_jobs,1):null,missing:!finite(jobs),
    passes:finite(jobs)&&jobs>=rule.full_credit_jobs*spec.jobs.minimum_fraction,
    detail:`${fmt(jobs,0)} jobs within ${rule.minutes} minutes`,
-   minimum:`Minimum ${fmt(rule.full_credit_jobs*spec.jobs.minimum_fraction,0)}; full credit ${fmt(rule.full_credit_jobs,0)}`}
+   minimum:`Minimum ${fmt(rule.full_credit_jobs*spec.jobs.minimum_fraction,0)} · Full credit ${fmt(rule.full_credit_jobs,0)}`}
  };
- if(profile==='families')domains.education={value:growth,points:finite(growth)?100*Math.min(growth/spec.education.full_credit_growth,1):null,
-  missing:!finite(growth),passes:finite(growth)&&growth>=spec.education.minimum_growth,
-  detail:`Economically disadvantaged growth: ${fmt(growth,0)}`,
-  minimum:`Minimum ${spec.education.minimum_growth}; full credit ${spec.education.full_credit_growth}`,
-  smallSample:finite(growth)&&finite(sample)&&sample<spec.education.small_sample_tests_each_subject};
+ if(profile==='families')domains.education=educationDomain(growth,sample,spec.education);
  const required=requiredDomains(profile),normalized=normalizedWeights(profile,weights,spec);
  const missing=required.filter(k=>domains[k].missing),failed=required.filter(k=>!domains[k].missing&&!domains[k].passes);
  const status=missing.length||!normalized?'incomplete':failed.length?'below':'meets';
  const score=missing.length||!normalized?null:required.reduce((n,k)=>n+domains[k].points*normalized[k],0);
  return {score,status,missing,failed,domains,weights:normalized,invalidWeights:!normalized};
+}
+// Use the same score/status shape for tract weighting. Only the selected
+// component determines availability, regardless of custom profile weights.
+export function componentAssessment(measure,assessment,origin,spec){
+ const domain=measure==='education' && !assessment.domains.education
+  ? educationDomain(origin.education_growth,origin.education_sample,spec.education)
+  : assessment.domains[measure];
+ return {domain,score:domain.missing?null:domain.points,
+  status:domain.missing?'incomplete':domain.passes?'meets':'below'};
+}
+export function componentRule({measure,profile,mode},spec,baskets){
+ if(measure==='education'){
+  const {minimum_growth,full_credit_growth}=spec.education;
+  return `Growth for economically disadvantaged students. The minimum is ${minimum_growth}. Full credit starts at ${full_credit_growth}.`;
+ }
+ if(measure==='jobs'){
+  const jobs=jobRule(mode==='walk_transit'?'transit':'drive',spec);
+  const target=jobs.full_credit_jobs;
+  return `At least ${fmt(target*spec.jobs.minimum_fraction,0)} jobs within ${jobs.minutes} minutes. Full credit starts at ${fmt(target,0)} jobs.`;
+ }
+ return `Reach at least ${spec.destination_minimums[profile]} of ${baskets.profiles[profile].length} types within ${baskets.defaults[mode]} minutes, including groceries.`;
 }
 export function aggregateTract(entries,assessments,coverage={}){
  let known=0,complete=0,weighted=0,meets=0,below=0,incomplete=0,unknownArea=0;

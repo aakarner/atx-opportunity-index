@@ -60,5 +60,5 @@ See [`PIPELINE.md`](PIPELINE.md) for the complete run guide,
 
 ## Map preview and publication
 
-Serve the checked-in map locally with `python3 -m http.server 8765 --directory site`.
+Run `python3 scripts/site/preview.py` and open [the local map](http://127.0.0.1:8765/).
 See the [map guide](docs/web-mockup.md) for rebuild, validation, and publication commands.

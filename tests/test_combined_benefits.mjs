@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {columnRows,assessBenefits,aggregateTract,normalizedWeights,combinedStyle} from '../site/combined-benefits.mjs';
+import {columnRows,assessBenefits,aggregateTract,normalizedWeights,combinedStyle,componentAssessment,benefitMeasures,scoreColor} from '../site/combined-benefits.mjs';
 const read=f=>JSON.parse(readFileSync(new URL('../site/assets/'+f,import.meta.url)));
 const data=read('combined-benefits.json'),benefits=read('benefits.json'),baskets=benefits.spec,spec=data.spec;
 assert.deepEqual(Object.keys(spec.presets).sort(),Object.keys(baskets.profiles).sort());
@@ -26,6 +26,41 @@ const base={drive_families:4,drive_older:5,drive_single:3,drive_supportive:2,dri
  transit_families:4,transit_grocery:1,jobs_drive:125000,jobs_transit:25000,jobs_drive30:500000,
  education_growth:50,education_sample:10};
 const score=(r,p='families',s='drive',w=null,school=null)=>assessBenefits(r,p,s,spec,baskets,w,school);
+const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
+const menu=html.match(/<select id="benefit-measure"[^>]*>([\s\S]*?)<\/select>/)[1];
+assert.deepEqual(Object.fromEntries([...menu.matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map(m=>[m[1],m[2]])),benefitMeasures);
+// Component maps use raw domain points, even with no valid combined score.
+const noSchool={...base,education_growth:null};
+const component=(key,r,p='families')=>componentAssessment(key,score(r,p),r,spec);
+assert.equal(component('jobs',noSchool).score,50);
+assert.equal(component('education',noSchool).score,null);
+assert.equal(component('destinations',noSchool).score,80);
+assert.equal(component('destinations',{...base,drive_grocery:0}).status,'below');
+assert.equal(component('education',base).status,'meets');
+assert.equal(component('education',base).domain.smallSample,true);
+assert.equal(component('jobs',{...base,jobs_drive:350000}).score,100);
+const noWeights=score(base,'families','drive',{destinations:0,jobs:0,education:0});
+assert.equal(componentAssessment('jobs',noWeights,base,spec).score,50);
+const example=origins.get('88489e352bfffff');
+for(const profile of Object.keys(baskets.profiles)){
+ const school=component('education',example,profile);
+ assert.equal(school.domain.value,46);
+ assert.equal(school.status,'below');
+ assert.ok(Math.abs(school.score-100*46/70)<1e-10);
+ if(profile!=='families')assert.ok(!('education' in score(example,profile).domains));
+}
+// Average capped points across residents with that component available.
+const sampleWeights=[{id:'x',residents:10},{id:'y',residents:30},{id:'z',residents:null,area:1}];
+const sampleRows=[['x',noSchool],['y',{...base,jobs_drive:500000,education_growth:49}],['z',base]];
+const mean=key=>aggregateTract(sampleWeights,new Map(sampleRows.map(([id,r])=>[id,component(key,r)])));
+assert.equal(mean('jobs').score,87.5);
+assert.equal(mean('jobs').completeShare,100);
+assert.equal(mean('education').score,70);
+assert.equal(mean('education').completeShare,75);
+assert.equal(mean('education').below,75);
+assert.equal(mean('education').meets,0);
+assert.equal(combinedStyle(component('education',noSchool)).fillColor,scoreColor(null));
+assert.equal(combinedStyle(mean('jobs'),'combined',true).fillColor,scoreColor(87.5));
 // The all-destinations profile requires groceries and jobs, even with custom weights.
 const general={drive_general:6,drive_grocery:1,jobs_drive:125000,education_growth:null};
 const six=score(general,'general');

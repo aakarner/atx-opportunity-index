@@ -1,11 +1,12 @@
 import {indexBurdens,assessBurden,burdenStyle,burdenFlagged,burdenColor,burdenLegend,burdenComponentLabels,burdenProfile,tractBurdenValue,tractBurdenLegend,tractBurdenProfile} from './combined-burdens.mjs';
 import {medianScore,scoreGroup,scoreGroups,thresholdFlags} from './score-comparison.mjs';
-import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels} from './combined-benefits.mjs';
+import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels,benefitMeasures,componentAssessment,componentRule} from './combined-benefits.mjs';
 import {finite, locate, indexHexEdges, flaggedEdges, candidates, escapeHTML as esc} from './logic.mjs';
 import {profileLabels, modeLabels, records, basketColor, palette, differenceColors, benefitProfile, schoolAssignment} from './benefits.mjs';
 let benefitData, schools, benefitHex, benefitTracts, benefitSeries, refreshProfile;
 let combinedData, combinedOrigins, tractWeights, tractCoverage, assessments=new Map(), tractAssessments=new Map();
-const selection={profile:'families',mode:'walk_transit',display:'combined',weights:null};
+const selection={profile:'families',mode:'walk_transit',measure:'combined',display:'score',weights:null};
+let componentHex,componentTracts,originSchools;
 const explorerMinutes={};
 const DATA_VERSION='local';
 const $=id=>document.getElementById(id), fmt=(v,d=0)=>finite(v)?v.toLocaleString('en-US',{maximumFractionDigits:d}):'Unavailable';
@@ -21,7 +22,7 @@ const burdenFor=id=>tractCoverage.has(id)?burdenIndex.tracts.primary.get(id)?.co
 const groupFor=id=>scoreGroup(benefitFor(id),burdenFor(id),breakpoint('benefit'),breakpoint('burden'));
 const flagsFor=id=>thresholdFlags(assessments.get(id),burdenAssessments.get(id));
 const outlineRules={
- benefits:{color:statusColors.below,flagged:id=>assessments.get(id)?.status==='below'},
+ benefits:{color:statusColors.below,flagged:id=>(componentHex??assessments).get(id)?.status==='below'},
  burdens:{color:'#98422c',flagged:id=>burdenFlagged(burdenAssessments.get(id),burdenMeasure)},
  combined:{color:'#29222f',flagged:id=>flagsFor(id).flagged}
 };
@@ -30,8 +31,7 @@ function refreshBurdenAssessments(){
 }
 const geocoder='https://maps.austintexas.gov/arcgis/rest/services/Geocode/COA_Locator/GeocodeServer/findAddressCandidates';
 const emptyProfile=$('profile').innerHTML;
-const combinedView=()=>['combined','minimums'].includes(selection.display);
-const exploringDestinations=()=>dimension==='benefits' && !combinedView();
+const exploringDestinations=()=>dimension==='benefits' && selection.measure==='destinations' && selection.display!=='score';
 const jobScenario=()=>selection.mode==='walk_transit'?'transit':'drive';
 function refreshAssessments(){
  assessments=new Map();tractAssessments=new Map();
@@ -40,6 +40,17 @@ function refreshAssessments(){
  }
  if(!assessments.size)return;
  for(const [id,coverage] of tractCoverage)tractAssessments.set(id,aggregateTract(tractWeights.get(id),assessments,coverage));
+}
+function refreshComponent(){
+ componentHex=null;componentTracts=null;
+ if(dimension!=='benefits'||selection.measure==='combined'||exploringDestinations())return;
+ componentHex=new Map();componentTracts=new Map();
+ for(const [id,row] of combinedOrigins){
+   componentHex.set(id,componentAssessment(selection.measure,assessments.get(id),row,combinedData.spec));
+ }
+ for(const [id,coverage] of tractCoverage){
+   componentTracts.set(id,aggregateTract(tractWeights.get(id),componentHex,coverage));
+ }
 }
 
 function status(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error);}
@@ -66,16 +77,44 @@ function comparisonProfile(id){
  <div><dt>${tract?'Tract mean burden score':'Burden score'}</dt><dd>${fmt(burdenFor(id),2)}</dd></div></dl>
  <p class="small">${rule}</p>${tract?'':thresholdProfile(id)}`;
 }
+function componentProfile(id,isHex,school){
+ const {measure,mode}=selection;
+ const result=(isHex?componentHex:componentTracts).get(id);
+ const title=benefitMeasures[measure];
+ const score=finite(result?.score)?`${fmt(result.score,1)} <small>/ 100</small>`:'Unavailable';
+ const header=`<div class="metric-label">${title} · ${isHex?'Hexagon score':'Tract mean'}</div><div class="metric-value">${score}</div>`;
+ if(!isHex)return `<section class="combined-score">${header}
+   <p class="small">Resident-weighted mean for this component. ${finite(result?.completeShare)?fmt(result.completeShare,1)+'% of represented residents have a score.':'No known residents with a score.'}</p>
+   ${finite(result?.meets)?`<p class="small">${fmt(result.meets,1)}% of represented residents meet this minimum.</p>`:''}</section>`;
+ if(!result)return `<section class="combined-score">${header}</section>`;
+ const {domain,status}=result;
+ const label={meets:'Meets minimum',below:'Below minimum',incomplete:'Incomplete'}[status];
+ const time=measure==='destinations'?` · ${selection.minutes} minutes`:'';
+ let detail=`<p>${esc(domain.detail)}</p><p class="small">${modeLabels[mode]}${time} · ${esc(domain.minimum)}</p>`;
+ if(measure==='education'){
+   const origin=originSchools.get(id);
+   const changed=school && (school.campus_id!==origin.campus_id || school.status!==origin.status);
+   detail=`<p><strong>${esc(origin.campus_name||origin.status)}</strong>${origin.district_name?' · '+esc(origin.district_name):''}</p>
+     <p class="small">${finite(domain.value)?'Growth for economically disadvantaged students was '+fmt(domain.value):esc(origin.campus_name?origin.status:'Growth unavailable')}.</p>
+     <p class="small">${esc(domain.minimum)}</p>
+     ${domain.smallSample?'<p class="notice">Small sample at the mapped school. The score is retained.</p>':''}
+     ${origin.boundary_year_basis?.includes('approximate')?'<p class="notice">Approximate attendance boundary. Confirm assignments with Lake Travis ISD.</p>':''}
+     ${changed?`<p class="notice">Selected point · <strong>${esc(school.campus_name||school.status)}</strong>${finite(school.subgroup_growth)?' · growth '+fmt(school.subgroup_growth):''}<br>The family profile uses this assignment. The map uses the school at the hexagon’s routing origin.</p>`:''}`;
+ }
+ return `<section class="combined-score">${header}<span class="minimum-status ${status}">${label}</span>${detail}</section>`;
+}
 function values(row,isHex,point=null,comparisonId=row?.id){
  const scores=(isHex?benefitHex:benefitTracts).get(row?.id);
  const access=benefitProfile(scores,selection,benefitData.spec,isHex,schools,point,benefitSeries,row);
  const canScore=!!combinedData.spec.presets[selection.profile];
- const school=point&&selection.profile==='families'?schoolAssignment(schools,point):null;
+ const school=point&&(selection.profile==='families'||(componentHex&&selection.measure==='education'))?schoolAssignment(schools,point):null;
  const assessment=canScore&&isHex?assessBenefits(combinedOrigins.get(row?.id),selection.profile,jobScenario(),combinedData.spec,benefitData.spec,selection.weights,school):null;
  const score=canScore?(isHex?combinedProfile(assessment,selection.profile,jobScenario(),!!selection.weights):tractCombinedProfile(tractAssessments.get(row?.id))):'';
  const burden=isHex?burdenProfile(burdenIndex.primary.get(row?.id),burdenAssessments.get(row?.id)):tractBurdenProfile(burdenIndex.tracts.primary.get(row.id));
- const benefits=exploringDestinations()?access+(score?`<details><summary>Combined score · ${benefitData.spec.defaults[selection.mode]} min destinations</summary>${score}</details>`:''):
-   `${score}<details><summary>${selection.profile==='families'?'Destination and school detail':'Destination detail'}</summary>${access}</details>`;
+ const combinedDetail=`<details><summary>Combined benefit score · ${profileLabels[selection.profile]} · ${modeLabels[selection.mode]}</summary>${score}</details>`;
+ const accessDetail=`<details><summary>${selection.profile==='families'?'Destinations, jobs and school details':'Destination and job details'}</summary>${access}</details>`;
+ const benefits=componentHex?componentProfile(row?.id,isHex,school)+combinedDetail+accessDetail:
+   exploringDestinations()?access+combinedDetail:score+accessDetail;
  const comparison=dimension==='combined'&&comparisonId?`<section class="metric-block" id="score-comparison" data-id="${esc(comparisonId)}">${comparisonProfile(comparisonId)}</section>`:'';
  return `${comparison}${dimension==='burdens'?burden+'<details><summary>Benefits at this location</summary>'+benefits+'</details>':benefits+burden}
  <details><summary>Additional source context</summary><dl class="components"><div><dt>Cancer-weighted concentration</dt><dd>${fmt(row?.rsei_cancer,1)}</dd></div><div><dt>Noncancer-weighted concentration</dt><dd>${fmt(row?.rsei_noncancer,1)}</dd></div><div><dt>RSEI model coverage</dt><dd>${finite(row?.rsei_coverage)?fmt(row.rsei_coverage*100,1)+'%':'Unavailable'}</dd></div></dl><p>Cancer and noncancer measures are separate diagnostics; do not add them to the total. No health or safety determination is made.</p><p>Access method: ${esc(row?.access_method||'Unavailable')}. RSEI: area-weighted ${isHex?'full hexagon':'city-clipped tract'} mean from the native EPA grid.</p><p>2023 jobs · June 2026 routing/transit snapshot · July 13 morning departures · 2022 RSEI v2.3.12. Values are rounded for display; flags use full precision.</p></details><button class="print">Print location profile</button>`;
@@ -104,9 +143,10 @@ function showTract(feature,latlng){
 }
 function style(row){
  if(dimension==='combined')return {fillColor:scoreGroups[groupFor(row.id)].color,color:'#fff',weight:.6};
- if(dimension==='benefits' && combinedView()){
-   const tract=tractAssessments.has(row.id);
-   return combinedStyle(tract?tractAssessments.get(row.id):assessments.get(row.id),selection.display,tract);
+ if(dimension==='benefits' && !exploringDestinations()){
+   const tract=tractCoverage.has(row.id);
+   const results=tract?(componentTracts??tractAssessments):(componentHex??assessments);
+   return combinedStyle(results.get(row.id),!componentHex && $('show-minimums').checked?'minimums':'combined',tract);
  }
 
  if(dimension==='burdens'){
@@ -156,16 +196,39 @@ function applyBreakpoints(){
  if(profile)profile.innerHTML=comparisonProfile(profile.dataset.id);
 }
 const scoringTimes=()=>`${benefitData.spec.defaults[selection.mode]} minutes for destinations and jobs`;
-function renderTravelControls(){
+function renderBenefitControls(){
  const {mode}=selection,exploring=exploringDestinations(),budget=$('time-budget');
- // Only the two destination views use the remembered time for each mode.
+ const measure=dimension==='benefits'?selection.measure:'combined';
+ $('benefit-controls').hidden=dimension!=='benefits';
+ $('minimums-control').hidden=measure!=='combined';
+ $('benefit-settings').hidden=dimension==='burdens'||measure==='education';
+ $('basket-control').hidden=measure==='jobs';
+ $('group-note').hidden=measure==='jobs';
+ $('weights-section').hidden=measure!=='combined'||!combinedData.spec.presets[selection.profile];
+ $('destination-options').hidden=measure!=='destinations';
+ $('time-budget-label').hidden=!exploring;
  selection.minutes=exploring?explorerMinutes[mode]:benefitData.spec.defaults[mode];
  budget.value=selection.minutes;
  budget.disabled=!exploring;
- const where=dimension==='combined'?' under Benefits':'';
- $('budget-note').textContent=exploring
-   ? `This time changes destination counts only. Job access uses ${benefitData.spec.defaults[mode]} minutes.`
-   : `Scores and minimums use ${scoringTimes()}. To try other times, choose “Explore destination counts”${where}.`;
+ $('budget-note').textContent=exploring?'Changing the budget leaves scores and minimums unchanged.':
+   measure==='jobs'?`Jobs reachable in ${selection.minutes} minutes. All housing profiles use the same job score.`:
+   measure==='destinations'?`The score uses ${selection.minutes} minutes. Choose “Types reached” to explore other travel times.`:
+   `Scores and minimums use ${scoringTimes()}.`;
+}
+const gradient=percent=>`<div class="score-gradient" aria-label="Continuous scale from 0 to 100"></div><div class="gradient-labels"><span>0${percent?'%':''}</span><span>50${percent?'%':''}</span><span>100${percent?'%':''}</span></div>`;
+function renderComponentLegend(isHex){
+ const {measure,profile,mode}=selection;
+ const results=[...(isHex?componentHex:componentTracts).values()];
+ const available=results.filter(a=>finite(a.score)).length;
+ const context=measure==='education'?'':(measure==='destinations'?profileLabels[profile]+' · ':'')+modeLabels[mode]+' · ';
+ $('legend-title').textContent=(isHex?'':'Tract mean · ')+benefitMeasures[measure];
+ $('legend-rule').textContent=context+componentRule(selection,combinedData.spec,benefitData.spec);
+ const note=isHex?'Orange dashes mark hexagons below this minimum.':'Tracts show the resident-weighted mean of available scores.';
+ $('legend').innerHTML=gradient(false)+`<p class="small">Component points before weighting. ${note} Gray means unavailable.</p>`+
+   (measure==='education'?'<p class="small">Each hexagon uses the school at its routing origin. Only Families with children includes this score.</p>':'');
+ $('map-count').textContent=isHex?
+   `${fmt(available)} of ${fmt(results.length)} hexagons scored · ${fmt(results.filter(a=>a.status==='below').length)} below minimum`:
+   `${available} of ${results.length} tracts have a score for this component.`;
 }
 function renderOutlines(isHex){
  const compare=dimension==='combined';
@@ -183,9 +246,8 @@ function renderOutlines(isHex){
 }
 function renderMap(){
  const benefit=dimension==='benefits',burden=dimension==='burdens',compare=dimension==='combined';
- document.querySelector('.group-preview').hidden=burden;
- $('benefit-display-control').hidden=compare;
- renderTravelControls();
+ renderBenefitControls();
+ refreshComponent();
  $('burden-controls').hidden=!burden;
  $('comparison-controls').hidden=!compare;
  $('comparison-legend').hidden=!compare;
@@ -214,12 +276,14 @@ function renderMap(){
     const scored=results.filter(a=>finite(a.score)).length,high=results.filter(a=>a.overallHigh===true).length;
     $('map-count').textContent=`${scored} of ${results.length} complete combined scores · ${high} classified overall high burden (2+ high components) · ${results.length-scored} incomplete scores`;
    }
- }else if(benefit && combinedView()){
-   const isHex=$('hex-mode').checked,minimums=selection.display==='minimums';
-   $('legend-title').textContent=minimums?(isHex?'Minimum status':'Residents meeting all minimums'):'Combined benefits score';
+ }else if(componentHex){
+   renderComponentLegend(isHex);
+ }else if(benefit && !exploringDestinations()){
+   const minimums=$('show-minimums').checked;
+   $('legend-title').textContent=minimums?(isHex?'Minimum status':'Residents meeting all minimums'):(isHex?'':'Tract mean · ')+benefitMeasures.combined;
    $('legend-rule').textContent=profileLabels[selection.profile]+' · '+modeLabels[selection.mode]+' · '+scoringTimes();
    $('legend').innerHTML=minimums&&isHex?Object.entries(statusLabels).map(([key,label])=>`<div class="legend-row"><span class="swatch" style="background:${statusColors[key]}"></span>${label}</div>`).join(''):
-     `<div class="score-gradient" aria-label="Continuous scale from 0 to 100"></div><div class="gradient-labels"><span>0${minimums?'%':''}</span><span>50${minimums?'%':''}</span><span>100${minimums?'%':''}</span></div>`+
+     gradient(minimums)+
      (isHex?'<p class="small">Orange dashed outline: below a minimum. Gray: incomplete. Color shows the score; it does not establish that minimums are met.</p>':'<p class="small">Tract means use complete locations only. Inspect a tract for complete, below-minimum and missing-data shares.</p>');
    const results=[...assessments.values()],counts={meets:0,below:0,incomplete:0};
    for(const a of results)counts[a.status]++;
@@ -334,6 +398,9 @@ async function init(){
   const data=await Promise.all(['metadata.json','hexagons.json','tracts.geojson','city.geojson','benefits.json','school-zones.geojson','combined-benefits.json','combined-burdens.json','map-context.geojson'].map(async f=>{const r=await fetch('assets/'+f+'?v='+DATA_VERSION);if(!r.ok)throw Error('Could not load '+f);return r.json();}));
   [metadata,,tracts,city]=data;hexes=new Map(data[1].map(r=>[r.id,r]));
   benefitData=data[4];schools=data[5];combinedData=data[6];
+  const campuses=new Map(schools.features.map(({properties:p})=>[p.campus_id,p]));
+  originSchools=new Map(columnRows(benefitData.education_origins).map(r=>[r.site_id,
+    {...(r.campus_id?campuses.get(r.campus_id):null),status:r.status}]));
   burdenIndex=indexBurdens(data[7],[...hexes.keys()],tracts.features.map(f=>f.properties.id));refreshBurdenAssessments();
   combinedOrigins=new Map(columnRows(combinedData.origins).map(r=>[r.id,r]));
   if(combinedData.schema_version!==1||combinedOrigins.size!==hexes.size||[...hexes.keys()].some(id=>!combinedOrigins.has(id)))throw Error('Combined benefit geography mismatch');
@@ -387,6 +454,7 @@ async function init(){
   setupBenefitControls();
   renderMap();
   $('benefit-settings').disabled=false;
+  $('benefit-measure').disabled=false;
   for(const b of document.querySelectorAll('.explorer button,.explorer input'))b.disabled=false;
   status('Search an address, try an example, or click a hexagon.');
  }catch(error){status('The map data could not be loaded. Reload the page to try again.',true);profileFrame('Map unavailable','Loading error',`<p>${esc(error.message)}</p><p>Serve this site over HTTP or use its GitHub Pages URL.</p>`);console.error(error);}
@@ -396,14 +464,14 @@ function setupBenefitControls(){
  for(const [key,label] of Object.entries(profileLabels))$('basket').add(new Option(key==='supportive'?'Adult PSH—provisional':label,key));
  $('basket').value=selection.profile;
  $('travel-mode').value=selection.mode;
- $('benefit-display').value=selection.display;
+ $('benefit-measure').value=selection.measure;
+ $('destination-display').value=selection.display;
  Object.assign(explorerMinutes,spec.defaults);
  function setBudgetOptions(){
    $('time-budget').replaceChildren(...spec.budgets[selection.mode].map(v=>new Option(v+' min',v)));
  }
  function weightsUI(){
    const preset=combinedData.spec.presets[selection.profile],raw=selection.weights||preset;
-   $('weights-section').hidden=!preset;
    if(!preset)return;
    const normalized=normalizedWeights(selection.profile,raw,combinedData.spec);
    for(const k of ['destinations','jobs','education']){
@@ -423,10 +491,10 @@ function setupBenefitControls(){
  }
  $('basket').addEventListener('change',e=>{
    selection.profile=e.target.value;selection.weights=null;
-   const difference=$('benefit-display').querySelector('option[value="difference"]');
+   const difference=$('destination-display').querySelector('option[value="difference"]');
    difference.disabled=selection.profile==='general';
    if(difference.disabled && selection.display==='difference'){
-     selection.display='count';$('benefit-display').value='count';
+     selection.display='count';$('destination-display').value='count';
    }
    update();
  });
@@ -435,7 +503,12 @@ function setupBenefitControls(){
    if(exploringDestinations())explorerMinutes[selection.mode]=Number(e.target.value);
    update();
  });
- $('benefit-display').addEventListener('change',e=>{selection.display=e.target.value;update();});
+ $('benefit-measure').addEventListener('change',e=>{
+   selection.measure=e.target.value;
+   renderMap();refreshProfile?.();$('profile').scrollTop=0;
+ });
+ $('show-minimums').addEventListener('change',renderMap);
+ $('destination-display').addEventListener('change',e=>{selection.display=e.target.value;update();});
  for(const k of ['destinations','jobs','education'])$('weight-'+k).addEventListener('change',()=>{
    selection.weights=Object.fromEntries(['destinations','jobs','education'].map(n=>{
      const value=Number($('weight-'+n).value);return [n,Number.isFinite(value)?Math.max(0,Math.min(100,value)):0];

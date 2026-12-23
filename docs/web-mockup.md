@@ -16,10 +16,20 @@ example opens a closer view with street names.
 Fill opacity decreases from 66% to 40% as you zoom in. The legend follows
 the same change.
 
-**Benefits** opens on families, using 45 minutes by transit and walking. The
-family destination minimum is four of five types, including groceries. The
-other types are childcare, parks, libraries and urgent care/clinics. Only
-Families with children includes education.
+**Benefits** opens on families, using 45 minutes by transit and walking.
+Under **Map layers**, use **Benefit measure** to choose a score.
+
+| Measure | What the map shows |
+| --- | --- |
+| Combined benefit score | Weighted score for the current housing profile and travel mode. Check **Color by minimum status** to see which hexagons meet every minimum or what share of each tract’s represented residents do. |
+| Everyday destinations | Percentage of the profile’s destination types within the travel budget. Families need four of five types, including groceries. |
+| Job access | Points for jobs reachable within 45 minutes by transit and walking or 15 minutes driving. All profiles use the same targets. Select a hexagon to see the job count. |
+| Elementary school growth | Points for academic growth among economically disadvantaged students at the school assigned to the hexagon’s routing origin. This layer is available for every profile. Only Families with children includes it in the combined score. |
+
+Component maps show points from 0 to 100 before weighting. Orange dashes
+mark a missed minimum for the selected measure. Gray indicates missing data.
+A component can have a score even if the combined score is incomplete.
+Each tract mean uses the residents with data for that component.
 
 Select **All destinations** under **Housing profile** to give destinations
 and jobs equal weight. The minimum requires six of nine types, including
@@ -27,8 +37,9 @@ groceries, plus the job minimum for the selected mode. Full destination
 credit requires all nine. This profile works in Benefits and Combined,
 on both hexagons and tracts.
 
-Under **Benefits**, choose **Explore destination counts** for any profile or
-**Compare with all destination types** for a household profile. Both views
+Under **Everyday destinations**, change **Destination view** in Benefit settings
+to **Types reached** for any profile or **Compare with all destinations** for a
+household profile. Both views
 offer 5, 10 or 15 minutes driving and 15, 30, 45 or 60 minutes by transit
 and walking. They remember your last choice for each mode until you reload.
 
@@ -38,8 +49,9 @@ Changing the destination budget leaves job access and scores unchanged.
 Hexagon details
 show third-nearest grocery and urgent care/clinic times for the selected mode.
 These times are informational and leave scores and minimums unchanged.
-Elementary assignments use the selected point for address profiles and the
-routing origin for map scores. See [benefit methods](benefits.md).
+The elementary school layer shows the origin school and flags a different
+assignment at the selected point. Family location profiles still score the
+school at that point. See [benefit methods](benefits.md).
 
 The [**Burdens** view](https://aakarner.github.io/atx-opportunity-index/final-updates/#burdens)
 offers the combined score and five component scores. Heat contributes one third.
@@ -81,10 +93,11 @@ Rscript scripts/run_pipeline.R web_mockup_data
 Rscript scripts/site/configure_basemap.R /path/to/.Renviron
 for test in tests/*.mjs; do node "$test" || exit 1; done
 Rscript tests/test_web_mockup.R
-python3 -m http.server 8765 --bind 127.0.0.1 --directory site
+python3 scripts/site/preview.py
 ```
 
-Open http://127.0.0.1:8765/ . ES modules and data fetches require an HTTP
+Open http://127.0.0.1:8765/ . The preview disables caching and gives scripts
+separate local URLs so reloading picks up edits together. ES modules and data fetches require an HTTP
 server, not a `file://` URL. There is no Node package install or frontend build.
 The R export test uses the existing targets store; the Node checks operate on
 the committed public snapshot and run in GitHub Actions on PRs and main pushes.

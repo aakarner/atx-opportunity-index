@@ -25,7 +25,7 @@ The GeoPackage H8 layer retains the source series values named in the dictionary
 
 ## December accessibility update
 
-In **Benefits**, select **Explore destination counts** or **Compare with all destination types**. Transit + walk offers 15, 30, 45 and 60 minutes. The 15-minute budget covers the whole modeled trip, including walking. The pipeline checks each of the nine indicators and their sum against the DAM output for every map hexagon. The combined score, minimums and transit job measure still use 45 minutes.
+In **Benefits**, choose **Everyday destinations**, then set **Destination view** to **Types reached** or **Compare with all destinations**. Transit + walk offers 15, 30, 45 and 60 minutes. The 15-minute budget covers the whole modeled trip, including walking. The pipeline checks each of the nine indicators and their sum against the DAM output for every map hexagon. The combined score, minimums and transit job measure still use 45 minutes.
 
 Hexagon and address details show the travel time to the third-nearest grocery store and urgent care/clinic for the selected mode. These are reference values only. The pipeline retains the historical urgent-care series in the raw export. Use the current 72-location clinic inventory for comparison with nearest access.
 
@@ -89,6 +89,8 @@ Libraries and parks were added to the older-adult basket on November 10, 2026; i
 ## Combined benefits prototype implementation
 
 The public map defaults to hexagons and the family combined-benefits assessment. Driving and transit remain separate selections. All five profiles require destinations and jobs. Families with children also requires education. Custom nonnegative weights normalize over applicable domains. Zero weight does not waive a minimum or allow a missing required input. All-zero weights are invalid and withhold the score. Presets can be restored with Reset.
+
+The three component layers show each origin’s 0–100 points before weighting. A missing score in a different domain leaves the component map unchanged. Each layer applies only its own minimum at the origin. Tract means average the component points after the score cap, using known resident weights in overlaps with available component scores. The share meeting a minimum uses all known resident weights in the covered overlaps, including those missing a score. The school layer always shows the origin assignment, even when the current profile excludes education. The location panel calls out any different school at the selected point.
 
 A complete location receives the weighted 0–100 score plus either `meets` or `below` minimum status. Missing required input produces `incomplete` and no score, even where another known domain fails; known failures are still displayed. The score is not zeroed when a minimum fails. Small-school-sample flags do not change education points. Numeric classification uses unrounded values. The map offers a continuous score with orange outlines for below-minimum hexagons, plus a separate categorical minimum-status view. The Burdens tab reports its own score and high-burden classification.
 

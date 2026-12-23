@@ -35,7 +35,7 @@
 @media(min-width:1001px){.explorer{padding:16px}.explorer .intro{margin-bottom:12px;line-height:1.4}.explorer .layer-section{margin-top:12px;padding-top:12px}.explorer .layer-section h3{margin-top:12px}.explorer .check{margin-top:10px;padding-top:10px}.explorer .examples{margin:9px 0}.explorer .legend-row{margin:7px 0}.explorer .layer-section h2{margin-bottom:9px}}
 @media(min-width:1001px){.explorer .intro{display:none}}
 
-/* Preview controls show the intended resident groups without changing scores. */
+/* Benefit settings and the selected location share the right column. */
 .profile-column{position:absolute;z-index:450;top:18px;right:18px;width:322px;max-height:calc(100% - 48px);display:flex;flex-direction:column;gap:12px}
 .profile-column .panel{position:relative;top:auto;right:auto;width:100%;max-height:none}
 .profile-column .profile{flex:1 1 auto;min-height:0}
@@ -49,13 +49,13 @@
 @media print{.group-preview{display:none!important}.profile-column{position:static;display:block;width:100%;max-height:none}}
 .group-preview select{width:100%;color:var(--ink);border:1px solid #a5b4bd;background:white;border-radius:4px;padding:6px;font:inherit;font-size:13px}
 .group-preview select:disabled{background:#eef1f3;color:#526570;opacity:1;cursor:not-allowed}
-#benefit-display-control{margin-top:9px}
-.benefit-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0 4px}
-.benefit-controls select{display:block;margin-top:5px}
+#destination-options{margin-top:9px}
+.travel-controls{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:9px 0 4px}
+.travel-controls select{display:block;margin-top:5px}
 #budget-note{margin-top:4px;color:#455f6b}
 .education-coverage{width:100%;border-collapse:collapse;margin:.6rem 0;font-variant-numeric:tabular-nums}.education-coverage th,.education-coverage td{padding:.35rem .3rem;text-align:right;border-bottom:1px solid #e1e7eb}.education-coverage th:first-child,.education-coverage td:first-child{text-align:left}.education-coverage th{white-space:nowrap}
 
-#burden-controls{margin-top:12px}#burden-measure{width:100%;color:var(--ink);border:1px solid #a5b4bd;background:white;border-radius:4px;padding:7px;font:inherit;font-size:12px}
+.measure-controls{margin-top:12px}.measure-controls select{width:100%;color:var(--ink);border:1px solid #a5b4bd;background:white;border-radius:4px;padding:7px;font:inherit;font-size:13px}
 /* Combined score and minimum status remain separate at every scale. */
 [hidden]{display:none!important}
 .combined-score{border-top:3px solid #476e68;padding-top:12px;margin:12px 0 18px}

@@ -17,7 +17,7 @@
     // Inspect the initial markup independently of how quickly the iframe fetches its data.
     const html = await (await fetch('../site/index.html')).text();
     const initial = new DOMParser().parseFromString(html, 'text/html');
-    for (const id of ['basket', 'travel-mode', 'time-budget', 'benefit-display']) {
+    for (const id of ['basket', 'travel-mode', 'time-budget', 'benefit-measure', 'destination-display']) {
       check(initial.getElementById(id).matches(':disabled'), id + ' enabled before the map is ready');
     }
     const {counts} = await (await fetch('../site/assets/metadata.json')).json();
@@ -41,7 +41,7 @@
 
     const budget = byId('time-budget');
     function checkBudget(minutes, editable) {
-      check(budget.getClientRects().length && budget.value === String(minutes), 'Expected a visible ' + minutes + '-minute budget');
+      check(!!budget.getClientRects().length === editable && budget.value === String(minutes), 'Unexpected ' + minutes + '-minute budget');
       check(budget.matches(':enabled') === editable, 'Unexpected budget availability at ' + minutes + ' minutes');
     }
     check(byId('travel-mode').matches(':enabled'), 'Travel mode still disabled after loading');
@@ -130,6 +130,31 @@
       }
       choose('burden-measure', 'combined');
     }
+    function checkBenefitMeasures(tracts) {
+      const menu = byId('benefit-measure');
+      check(menu.getClientRects().length && [...menu.options].map(o=>o.value).join(',') === 'combined,destinations,jobs,education', 'Expected four benefit measures');
+      const edgeCounts = {combined:2996, destinations:2679, jobs:3057, education:657};
+      for (const option of menu.options) {
+        choose('benefit-measure', option.value);
+        check(legend.textContent === (tracts ? 'Tract mean · ' : '') + option.text, 'Unexpected benefit legend for ' + option.value);
+        if (tracts) check(!outlines().length, 'Unexpected benefit flags on tracts');
+        else checkOutlines(edgeCounts[option.value], '#b65c2e');
+        check(!!byId('weights-section').getClientRects().length === (option.value === 'combined'), 'Weights shown for a component');
+        check(!!byId('destination-display').getClientRects().length === (option.value === 'destinations'), 'Unexpected destination options');
+        if (option.value === 'education') {
+          check(!byId('benefit-settings').getClientRects().length, 'Travel options affect school map');
+          check(byId('map-count').textContent.includes(tracts ? '262 of 270' : '969 of 1,029'), 'Unexpected school coverage');
+        }
+        if (option.value === 'jobs' && !tracts) {
+          check(byId('legend-rule').textContent.includes('25,000 jobs'), 'Missing transit job threshold');
+          choose('travel-mode','drive');
+          checkOutlines(2182,'#b65c2e');
+          check(byId('legend-rule').textContent.includes('125,000 jobs'), 'Missing driving job threshold');
+          choose('travel-mode','walk_transit');
+        }
+      }
+      choose('benefit-measure','combined');
+    }
     byId('travel-mode').value = 'drive';
     byId('travel-mode').dispatchEvent(new Event('change'));
     checkOutlines(2816, '#29222f');
@@ -149,21 +174,27 @@
     byId('reset-view').click();
     for (const view of ['combined', 'benefits', 'burdens', 'combined']) {
       byId(view).click();
+      check(byId('benefit-controls').hidden === (view !== 'benefits'), 'Benefit selector on wrong map');
       if (view === 'burdens') checkBurdenMeasures(false);
       if (view === 'combined') checkOutlines(3314, '#29222f');
       if (view === 'benefits') {
+        checkBenefitMeasures(false);
+        byId('show-minimums').click();
+        check(legend.textContent === 'Minimum status', 'Minimum status map missing');
         checkOutlines(2996, '#b65c2e');
-        choose('benefit-display', 'minimums');
-        checkOutlines(2996, '#b65c2e');
+        byId('show-minimums').click();
+        choose('benefit-measure', 'destinations');
         for (const display of ['count', 'difference']) {
-          choose('benefit-display', display);
+          choose('destination-display', display);
           check(!outlines().length, 'Unexpected warnings in ' + display);
         }
-        choose('benefit-display', 'combined');
+        choose('destination-display', 'score');
+        choose('benefit-measure', 'combined');
       }
       toggle.click();
       check(!flags.getClientRects().length && outlines().length === 0, view + ': threshold flags shown on tracts');
       if (view === 'burdens') checkBurdenMeasures(true);
+      if (view === 'benefits') checkBenefitMeasures(true);
       const tracts = paths();
       check(!toggle.checked && tracts.length === counts.tracts, view + ': expected all tract polygons');
       checkOverview();
@@ -184,7 +215,8 @@
       byId(id).value = value;
       byId(id).dispatchEvent(new Event('change'));
     }
-    choose('benefit-display', 'count');
+    choose('benefit-measure', 'destinations');
+    choose('destination-display', 'count');
     check([...budget.options].map(o => o.value).join(',') === '15,30,45,60', 'Wrong transit options');
     choose('time-budget', '15');
     checkBudget(15, true);
@@ -199,17 +231,25 @@
     choose('time-budget', '5');
     choose('travel-mode', 'walk_transit');
     checkBudget(15, true);
-    choose('benefit-display', 'combined');
+    choose('benefit-measure', 'jobs');
+    checkBudget(45, false);
+    check(profile.innerText.includes('87,732 jobs within 45 minutes'), 'Expected transit job details first');
+    choose('benefit-measure', 'education');
+    check(profile.innerText.includes('Growth for economically disadvantaged students') && profile.innerText.includes('100 / 100'), 'Expected school score first');
+    choose('benefit-measure', 'combined');
     checkBudget(45, false);
     check(byId('group-note').textContent.includes('Urgent care/clinics'), 'Missing family clinic in destination list');
     check(profile.innerText.includes('At least 4 of 5 types, including groceries'), 'Family minimum missing');
     check(profile.innerText.includes('5 of 5 types') && profile.textContent.includes('26 min · within'), 'East Austin family clinic access missing');
     choose('basket', 'general');
-    check(byId('basket').selectedOptions[0].text === 'All destinations' && byId('benefit-display').value === 'combined', 'All destinations lost combined scoring');
+    check(byId('basket').selectedOptions[0].text === 'All destinations' && byId('benefit-measure').value === 'combined', 'All destinations lost combined scoring');
     check(byId('map-count').textContent.includes('205 meet all minimums') && profile.innerText.includes('At least 6 of 9 types, including groceries'), 'All destinations transit minimum');
     check(byId('effective-destinations').textContent === '50%' && byId('effective-jobs').textContent === '50%', 'All destinations preset weights');
     check(byId('weight-education').disabled && !profile.textContent.includes('Assigned elementary school'), 'Unexpected school requirement');
-    choose('benefit-display', 'minimums');
+    choose('benefit-measure', 'education');
+    check(profile.innerText.includes('Elementary school growth') && byId('basket').value === 'general', 'Standalone school map changed housing profile');
+    choose('benefit-measure', 'combined');
+    byId('show-minimums').click();
     choose('travel-mode', 'drive');
     checkBudget(15, false);
     check(byId('basket').value === 'general' && byId('map-count').textContent.includes('477 meet all minimums'), 'All destinations driving minimum');
@@ -232,7 +272,8 @@
     byId('benefits').click();
     choose('basket', 'families');
     check(!byId('weight-education').disabled, 'Family education weight not restored');
-    choose('benefit-display', 'difference');
+    choose('benefit-measure', 'destinations');
+    choose('destination-display', 'difference');
     checkBudget(5, true);
     doc.querySelector('[data-example="2"]').click();
     check(profile.textContent.includes('types reached within 5 minutes'), 'Profile lost the exploratory driving time');
@@ -249,8 +290,8 @@
     checkBudget(5, true);
     choose('basket', 'general');
     checkBudget(5, true);
-    check(byId('benefit-display').value === 'count' && byId('benefit-display').querySelector('[value="difference"]').disabled, 'Cannot compare all destinations to itself');
-    choose('benefit-display', 'combined');
+    check(byId('destination-display').value === 'count' && byId('destination-display').querySelector('[value="difference"]').disabled, 'Cannot compare all destinations to itself');
+    choose('benefit-measure', 'combined');
     check(byId('basket').value === 'general', 'All destinations unexpectedly switched to a different profile');
     result.textContent = 'PASS';
   } catch (error) {
