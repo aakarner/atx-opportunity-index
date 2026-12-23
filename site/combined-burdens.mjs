@@ -59,8 +59,10 @@ export function indexBurdens(data,ids,tractIds=data.tracts?.primary?.id){
 export function burdenColor(value){if(!finite(value))return '#a8b4be';const colors=['#fff0c2','#f2b687','#db7062','#a74771','#502b63'];return colors[Math.min(4,Math.floor(value/20))];}
 export function burdenStyle(a,measure){
  const color=burdenColor(measure==='combined'?a.score:a.domains[measure]);
- const flagged=measure==='combined'?a.overallHigh===true:a.flags[measure]===true;
- return {fillColor:color,color:flagged?'#98422c':'#fff',weight:flagged?1.7:.5,dashArray:flagged?'4 2':null};
+ return {fillColor:color,color:'#fff',weight:.5};
+}
+export function burdenFlagged(a,measure){
+ return measure==='combined'?a.overallHigh===true:a.flags[measure]===true;
 }
 const scoreRules={
  combined:'Heat ⅓ · Crashes, sidewalk gaps on major streets, industrial air and traffic ⅙ each',

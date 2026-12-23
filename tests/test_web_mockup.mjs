@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {contains,locate,candidates,escapeHTML} from '../site/logic.mjs';
+import {contains,locate,candidates,escapeHTML,indexHexEdges,flaggedEdges} from '../site/logic.mjs';
 const require=createRequire(import.meta.url),h3=require('../site/vendor/h3-js.umd.js');
 const read=f=>JSON.parse(readFileSync(new URL('../site/assets/'+f,import.meta.url)));
 const meta=read('metadata.json'), rows=read('hexagons.json'), tracts=read('tracts.geojson'),city=read('city.geojson'),hexes=new Map(rows.map(r=>[r.id,r]));
@@ -37,6 +37,30 @@ for(const feature of tracts.features){
  if(row.traffic_coverage_share===0){assert.equal(row.traffic_distance_ft,null);assert.equal(row.traffic_buffer_share,null);}
 }
 console.log('Website checks passed: geography, source values, traffic ranges, missing coverage and address lookup.');
+
+// Compare the edge index against the actual polygon boundaries across Austin.
+const edges=indexHexEdges(hexes.keys(),h3);
+const cells=new Set(hexes.keys());
+const lineKey=line=>line.map(point=>point.join(',')).sort().join('|');
+const boundaries=new Set();
+for(const id of cells){
+ const ring=h3.cellToBoundary(id);
+ ring.forEach((point,i)=>boundaries.add(lineKey([point,ring[(i+1)%ring.length]])));
+}
+const allLines=flaggedEdges(edges,cells);
+assert.equal(allLines.length,boundaries.size);
+assert.deepEqual(new Set(allLines.map(lineKey)),boundaries);
+assert.equal(flaggedEdges(edges,new Set()).length,0);
+const first='88489e352bfffff',neighbor=h3.gridRingUnsafe(first,1).find(id=>cells.has(id));
+const left=flaggedEdges(edges,new Set([first]));
+const right=flaggedEdges(edges,new Set([neighbor]));
+const both=flaggedEdges(edges,new Set([first,neighbor]));
+assert.equal(left.length,6);
+assert.equal(right.length,6);
+assert.equal(both.length,11); // Keep the shared border exactly once.
+assert.deepEqual(new Set(both.map(lineKey)),new Set([...left,...right].map(lineKey)));
+assert.equal(flaggedEdges(edges,new Set([first,example.id])).length,12);
+console.log('Verified unique warning edges for isolated, adjacent and citywide hexagons.');
 
 const {records,scoreValue,basketColor,benefitProfile}=await import('../site/benefits.mjs');
 const benefits=read('benefits.json'),schools=read('school-zones.geojson');

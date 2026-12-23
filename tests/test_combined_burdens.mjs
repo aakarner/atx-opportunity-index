@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {indexBurdens,assessBurden,burdenColor,burdenStyle,burdenProfile,burdenLegend,burdenMeasures,tractBurdenValue,tractBurdenProfile,tractBurdenLegend} from '../site/combined-burdens.mjs';
+import {indexBurdens,assessBurden,burdenColor,burdenStyle,burdenFlagged,burdenProfile,burdenLegend,burdenMeasures,tractBurdenValue,tractBurdenProfile,tractBurdenLegend} from '../site/combined-burdens.mjs';
 import {columnRows} from '../site/combined-benefits.mjs';
 const read=p=>JSON.parse(readFileSync(p,'utf8'));
 const data=read('site/assets/combined-burdens.json'),ids=read('site/assets/hexagons.json').map(r=>r.id);
@@ -46,11 +46,12 @@ assert.deepEqual(a.missing,['frontage']);
 assert.match(burdenProfile(synthetic,a),/Missing components: Sidewalk gaps on major streets/);
 assert.equal(burdenStyle(a,'crash').fillColor,burdenColor(0));
 assert.equal(burdenStyle(a,'frontage').fillColor,burdenColor(null));
-assert.equal(burdenStyle(a,'combined').dashArray,null);
-assert.equal(burdenStyle(a,'heat').dashArray,'4 2');
+assert.equal(burdenFlagged(a,'combined'),false);
+assert.equal(burdenFlagged(a,'heat'),true);
+assert.equal(burdenStyle(a,'heat').dashArray,undefined);
 synthetic.industrial_air_high=true;
 a=assessBurden(synthetic,data.policy);assert.equal(a.status,'high_incomplete');assert.equal(a.overallHigh,true);
-assert.equal(burdenStyle(a,'combined').dashArray,'4 2');
+assert.equal(burdenFlagged(a,'combined'),true);
 const streetOnly={...complete,heat_high:false,industrial_air_high:false,traffic_high:false,crash_high:true,major_frontage_high:true};
 assert.equal(assessBurden(streetOnly,data.policy).status,'high');
 const absent=assessBurden(null,data.policy);assert.equal(absent.score,null);assert.equal(absent.status,'incomplete');
@@ -64,7 +65,7 @@ assert.match(burdenLegend('combined').note,/overall high burden \(2\+ high compo
 assert.match(burdenLegend('heat').note,/high component burden/);
 for(const key of ['primary','quarter_mile'])for(const trafficSensitivity of [false,true]){
  const rows=[...index[key].values()];
- const outlined=rows.filter(r=>burdenStyle(assessBurden(r,data.policy,{trafficSensitivity}),'combined').dashArray!==null);
+ const outlined=rows.filter(r=>burdenFlagged(assessBurden(r,data.policy,{trafficSensitivity}),'combined'));
  assert.equal(outlined.length,key==='primary'?(trafficSensitivity?218:185):(trafficSensitivity?198:163));
 }
 

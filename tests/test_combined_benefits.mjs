@@ -69,7 +69,9 @@ const tract=aggregateTract(entries,a);
 assert.equal(tract.score,88);assert.equal(tract.meets,20);assert.equal(tract.below,30);assert.equal(tract.incomplete,50);
 assert.equal(tract.completeShare,50);assert.equal(tract.unknownArea,7);
 assert.equal(aggregateTract([],a).score,null);assert.equal(aggregateTract([],a).meets,null);
-assert.equal(combinedStyle({score:99,status:'below'}).color,'#b65c2e');
+const below={score:99,status:'below'};
+assert.equal(combinedStyle(below,'minimums').fillColor,'#b65c2e');
+assert.equal(combinedStyle(below).dashArray,undefined); // Warning strokes belong to the shared edge layer.
 // All tracts exhaust the known-resident denominator; custom weights leave classifications fixed.
 const groups=new Map();for(const e of columnRows(data.tract_weights)){if(!groups.has(e.tract_id))groups.set(e.tract_id,[]);groups.get(e.tract_id).push(e);}
 for(const p of Object.keys(spec.presets))for(const s of ['drive','transit','drive30']){

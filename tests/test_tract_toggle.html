@@ -90,25 +90,40 @@
     checkComparisonFills();
     const flags = byId('threshold-flags');
     const outlines = () => [...byId('map').querySelectorAll('path.threshold-outline')];
+    // At the initial extent all edges are visible. Each SVG subpath should
+    // represent one distinct edge, even between two flagged neighbors.
+    function checkOutlines(count, color) {
+      const [line] = outlines();
+      check(outlines().length === 1 && line.getAttribute('stroke') === color, 'Unexpected warning layer for ' + color);
+      check(line.getAttribute('fill') === 'none' && line.hasAttribute('stroke-dasharray') &&
+            !line.classList.contains('leaflet-interactive'), 'Outlines must be dashed and allow clicks through');
+      check(!doc.querySelector('.map-hex[stroke-dasharray]'), 'Duplicate warning strokes on individual hexagons');
+      const edges = line.getAttribute('d').split('M').slice(1).map(segment => segment.split('L').sort().join('|'));
+      check(edges.length === count && new Set(edges).size === count, 'Expected ' + count + ' distinct edges, got ' + edges.length);
+    }
     check(!flags.checked && outlines().length === 0, 'Flags must start off');
     const fills = paths().map(p => p.getAttribute('fill'));
     flags.click();
-    const marked = outlines();
-    check(marked.length === 889 && marked.every(p => p.getAttribute('fill') === 'none' && p.hasAttribute('stroke-dasharray')), 'Expected 889 dashed outlines');
+    checkOutlines(3314, '#29222f');
+    check(byId('legend').textContent.includes('889 hexagons with threshold flags'), 'Expected 889 flagged cells');
+    const marked = outlines()[0].getAttribute('d');
     check(paths().every((p, i) => p.getAttribute('fill') === fills[i]), 'Flags changed score fills');
     const cut = byId('benefit-cut');
     cut.value = '100';
     cut.dispatchEvent(new Event('input'));
     checkComparisonFills();
-    check(outlines().length === marked.length && marked.every(p => p.isConnected), 'Score slider changed the flag layer');
+    check(outlines()[0].getAttribute('d') === marked, 'Score slider changed the flag layer');
     byId('reset-cuts').click();
     check(byId('burden-controls').hidden, 'Burden selector visible on the combined view');
     check(!byId('street-sensitivity') && !byId('traffic-sensitivity'), 'Unexpected burden sensitivity controls');
     function checkBurdenMeasures(tracts) {
       const select = byId('burden-measure');
+      const edgeCounts = {combined:866, heat:506, industrial:419, traffic:638, crash:476, frontage:1616};
       check(select.getClientRects().length && select.options.length === 6, 'Expected six burden scores');
       for (const option of select.options) {
         choose('burden-measure', option.value);
+        if (tracts) check(!outlines().length, 'Burden flags on tracts');
+        else checkOutlines(edgeCounts[option.value], '#98422c');
         check(legend.textContent === (tracts ? 'Tract mean · ' : '') + option.text, 'Unexpected legend for ' + option.value);
         if (!tracts && option.value === 'frontage') check(byId('map-count').textContent.includes('358 high'), 'Expected half-mile sidewalk gaps');
         if (!tracts && option.value === 'combined') check(byId('map-count').textContent.includes('185 classified'), 'Expected primary burden classification');
@@ -117,7 +132,8 @@
     }
     byId('travel-mode').value = 'drive';
     byId('travel-mode').dispatchEvent(new Event('change'));
-    check(outlines().length === 715, 'Travel mode did not update outlines');
+    checkOutlines(2816, '#29222f');
+    check(byId('legend').textContent.includes('715 hexagons with threshold flags'), 'Travel mode did not update outlines');
     byId('travel-mode').value = 'walk_transit';
     byId('travel-mode').dispatchEvent(new Event('change'));
     doc.querySelector('[data-example="1"]').click();
@@ -134,7 +150,17 @@
     for (const view of ['combined', 'benefits', 'burdens', 'combined']) {
       byId(view).click();
       if (view === 'burdens') checkBurdenMeasures(false);
-      check(outlines().length === (view === 'combined' ? 889 : 0), view + ': unexpected hexagon outlines');
+      if (view === 'combined') checkOutlines(3314, '#29222f');
+      if (view === 'benefits') {
+        checkOutlines(2996, '#b65c2e');
+        choose('benefit-display', 'minimums');
+        checkOutlines(2996, '#b65c2e');
+        for (const display of ['count', 'difference']) {
+          choose('benefit-display', display);
+          check(!outlines().length, 'Unexpected warnings in ' + display);
+        }
+        choose('benefit-display', 'combined');
+      }
       toggle.click();
       check(!flags.getClientRects().length && outlines().length === 0, view + ': threshold flags shown on tracts');
       if (view === 'burdens') checkBurdenMeasures(true);

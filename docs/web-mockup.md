@@ -67,6 +67,10 @@ triggering minimums and burden components at its routing origin. A confirmed
 flag can appear even when another component is missing. Moving a score
 breakpoint changes the fill groups independently of the outlines.
 
+Benefits, Burdens and Combined draw each warning edge once. When adjacent
+hexagons are flagged, their shared border keeps the same dashed pattern as
+the outer edges. The legend counts flagged hexagons.
+
 ## Rebuild and preview
 
 From the repository root:

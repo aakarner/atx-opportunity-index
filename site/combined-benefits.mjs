@@ -60,11 +60,10 @@ export function scoreColor(score){
  return `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`;
 }
 export function combinedStyle(result,display='combined',tract=false){
- if(tract)return {fillColor:scoreColor(display==='minimums'?result?.meets:result?.score),color:'#607b80',weight:.7,dashArray:null};
+ if(tract)return {fillColor:scoreColor(display==='minimums'?result?.meets:result?.score),color:'#607b80',weight:.7};
  const status=result?.status||'incomplete';
  return {fillColor:display==='minimums'?statusColors[status]:scoreColor(result?.score),
-  color:status==='below'?statusColors.below:status==='incomplete'?'#65747b':'#4d766a',
-  weight:status==='below'?1.8:.6,dashArray:status==='below'?'3 2':null};
+  color:status==='incomplete'?'#65747b':'#4d766a',weight:.6};
 }
 export function combinedProfile(a,profile,scenario,custom=false){
  const label={drive:'15-minute driving',transit:'45-minute transit/walking'}[scenario];
