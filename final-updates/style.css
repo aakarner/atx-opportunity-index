@@ -17,8 +17,9 @@
 .compact-routes .neighbor-label span{font-size:11px}
 .regional .neighbor-label,#map:not(.show-routes) .county-label{display:none}
 .overview.show-hexes .map-tract{stroke-opacity:0}
-.overview .map-hex:not([stroke-dasharray]){stroke:#fff}
-.overview:not(.closer-routes) :is(.map-hex[stroke-dasharray],.threshold-outline){stroke-width:1;stroke-opacity:.85}
+.overview .map-hex{stroke:#fff}
+/* Shorter dashes keep gaps visible on small cells. Start with a half dash at each vertex. */
+.overview:not(.closer-routes) .threshold-outline{stroke-width:1.15;stroke-opacity:.95;stroke-dasharray:2.6 2;stroke-dashoffset:1.3}
 .closer-routes .major-road{stroke-width:1.6}
 .closer-routes .road-casing{stroke-width:3.6}
 /* Inverted CARTO linework keeps minor streets visible at address zooms. */

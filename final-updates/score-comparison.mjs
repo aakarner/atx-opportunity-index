@@ -1,4 +1,4 @@
-import {finite} from './logic.mjs?v=e2b7c16e95d7';
+import {finite} from './logic.mjs?v=c59f45a06a6d';
 
 export const scoreGroups = {
   highHigh: {label: 'High benefits / high burdens', color: '#9968a4'},

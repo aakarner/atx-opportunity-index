@@ -26,6 +26,24 @@ export function locate(lon,lat,city,tracts,hexes,h3) {
   const tract=inCity ? tracts.features.find(f=>contains(f.geometry,lon,lat))?.properties : null;
   return {id,inCity,tract:tract||null,row:inCity?(hexes.get(id)||null):null};
 }
+// Neighboring H8 cells traverse their shared edge in opposite directions.
+// Index it once in a stable direction so its dashes stay put as flags change.
+export function indexHexEdges(ids,h3) {
+  const edges=new Map();
+  for(const id of ids) {
+    const vertices=h3.cellToVertexes(id);
+    for(let i=0;i<vertices.length;i++) {
+      const [a,b]=[vertices[i],vertices[(i+1)%vertices.length]].sort();
+      const key=a+':'+b;
+      if(!edges.has(key)) edges.set(key,{cells:[],line:[h3.vertexToLatLng(a),h3.vertexToLatLng(b)]});
+      edges.get(key).cells.push(id);
+    }
+  }
+  return [...edges.values()];
+}
+export function flaggedEdges(edges,flaggedIds) {
+  return edges.filter(edge=>edge.cells.some(id=>flaggedIds.has(id))).map(edge=>edge.line);
+}
 export function candidates(data) {
   const seen=new Set();
   return (Array.isArray(data?.candidates)?data.candidates:[]).filter(c=>{

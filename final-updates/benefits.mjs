@@ -1,4 +1,4 @@
-import {contains, escapeHTML as esc, finite} from './logic.mjs?v=e2b7c16e95d7';
+import {contains, escapeHTML as esc, finite} from './logic.mjs?v=c59f45a06a6d';
 
 export const profileLabels = {
   general:'All destinations', families:'Families with children', older:'Older adults',
