@@ -66,18 +66,27 @@ The map uses half-mile windows for crashes and sidewalk gaps and a 50% overlap
 threshold for traffic. See [burden methods](burdens.md).
 
 **Combined** opens directly at [the combined view](https://aakarner.github.io/atx-opportunity-index/final-updates/#combined). It compares the active housing
-profile’s benefit and burden scores for the displayed hexagons or tracts. Each breakpoint defaults to the unweighted median of the available scores
-for that measure and geography under the current settings. Ties count as high.
-The legend counts the displayed geography and reports missing score pairs separately. Users can
-move either breakpoint on the 0–100 scale. Custom breakpoints stay fixed across
-changes in settings until the user selects **Reset to medians**.
+profile’s benefit and burden scores for the displayed hexagons or tracts.
 
-In hexagon view, **Show threshold flags** adds a dashed outline wherever a
-required benefit minimum is known to be missed or at least two burden components
-are known to be high. The control starts off. Selecting a hexagon lists the
-triggering minimums and burden components at its routing origin. A confirmed
-flag can appear even when another component is missing. Moving a score
-breakpoint changes the fill groups independently of the outlines.
+**Map colors** shows the current cutoffs, counts in each of four groups
+and the number of locations missing either score. Each cutoff starts at the
+unweighted median of the available scores for that measure and geography.
+Ties count as high. Open **Adjust color cutoffs** to move either slider on
+the 0–100 scale. Custom cutoffs stay fixed across changes in settings until
+you select **Reset to medians**. Moving a slider changes the color groups
+without changing the scores or review flags.
+
+**Review flags** counts hexagons that miss a required benefit minimum or have
+at least two high burden indicators. Select **Show dashed outlines** to mark
+them on the map. Outlines start off. The blue selection border moves inward
+when outlines are on so the dashes remain visible. Tract averages have no
+review flags.
+
+Select a hexagon to see its map color, scores and reasons for any flags,
+even if the outlines are hidden or another measure is missing. Expand the
+benefit and burden details for individual measures. For families, the map
+uses the school at the routing origin. The benefit details use the selected
+point and the profile calls out any difference in school assignment.
 
 Benefits, Burdens and Combined draw each warning edge once. When adjacent
 hexagons are flagged, their shared border keeps the same dashed pattern as

@@ -20,14 +20,6 @@
       <p id="status" class="status" role="status" aria-live="polite">Loading map data…</p><ul id="results" class="results" aria-label="Matching addresses"></ul>
       <details class="examples"><summary>Try an example location</summary><div class="example-buttons"><button data-example="0">Southwest Austin</button><button data-example="1">South Austin</button><button data-example="2">East Austin</button><button data-example="3">Dog’s Head</button></div><p class="small">Illustrative locations, not proposed projects.</p></details>
       <section class="layer-section"><h2>Map layers</h2><div class="segmented" role="group" aria-label="Map dimension"><button id="benefits" aria-pressed="true">Benefits</button><button id="burdens" aria-pressed="false">Burdens</button><button id="combined" aria-pressed="false">Combined</button></div>
-        <div id="comparison-controls" hidden>
-          <div class="breakpoint"><label for="benefit-cut">Benefit breakpoint</label><output id="benefit-cut-value" for="benefit-cut"></output>
-            <input type="range" id="benefit-cut" min="0" max="100" step="0.01"></div>
-          <div class="breakpoint"><label for="burden-cut">Burden breakpoint</label><output id="burden-cut-value" for="burden-cut"></output>
-            <input type="range" id="burden-cut" min="0" max="100" step="0.01"></div>
-          <button id="reset-cuts" type="button" class="text-button">Reset to medians</button>
-          <label class="sensitivity" id="threshold-control"><input type="checkbox" id="threshold-flags"> Show threshold flags</label>
-        </div>
         <div id="benefit-controls" class="measure-controls">
           <label for="benefit-measure">Benefit measure</label>
           <select id="benefit-measure" disabled>
@@ -49,7 +41,23 @@
             <option value="frontage">Sidewalk gaps on major streets</option>
           </select>
         </div>
-        <h3 id="legend-title">Combined benefit score</h3><p id="legend-rule"></p><div id="comparison-legend" hidden></div><div id="legend"></div><p id="map-count" class="small"></p></section>
+        <h3 id="legend-title">Combined benefit score</h3><p id="legend-rule"></p><div id="comparison-legend" hidden></div>
+        <div id="comparison-controls" hidden>
+          <details id="color-settings"><summary>Adjust color cutoffs</summary>
+            <div class="breakpoint"><label for="benefit-cut">Benefit cutoff</label><output id="benefit-cut-value" for="benefit-cut"></output>
+              <input type="range" id="benefit-cut" min="0" max="100" step="0.01"></div>
+            <div class="breakpoint"><label for="burden-cut">Burden cutoff</label><output id="burden-cut-value" for="burden-cut"></output>
+              <input type="range" id="burden-cut" min="0" max="100" step="0.01"></div>
+            <button id="reset-cuts" type="button" class="text-button">Reset to medians</button>
+          </details>
+          <section id="threshold-control" aria-labelledby="flags-title">
+            <h3 id="flags-title"><svg width="18" height="20" viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1L22 7V19L12 25L2 19V7Z" stroke="currentColor" stroke-width="2" stroke-dasharray="4 2" fill="none"/></svg>Review flags</h3>
+            <p>A hexagon is flagged if it misses a benefit minimum or has at least two high burden indicators. Color cutoffs don’t change these flags.</p>
+            <label><input type="checkbox" id="threshold-flags"> Show dashed outlines <span id="flag-total"></span></label>
+          </section>
+        </div>
+        <div id="legend"></div><p id="map-count" class="small"></p>
+      </section>
       <label class="check"><input type="checkbox" id="hex-mode" checked> Show hexagons</label><p class="small map-help" id="map-help">Click a hexagon for its assessment. Turn off hexagons to inspect tract population summaries.</p><button id="reset-view" class="text-button">Reset map extent</button>
     </aside>
     <div class="profile-column">
@@ -84,8 +92,11 @@
   </main>
   <dialog id="about"><div class="dialog-header"><h2>About this prototype</h2><button id="about-close" aria-label="Close about dialog">×</button></div>
     <p>All profiles measure access to everyday destinations and jobs. Only Families with children includes growth at the assigned elementary school. The weighted 0–100 score is shown separately from minimum status: meets all minimums, below minimum, or incomplete. A strong score cannot override a failed minimum. These are prototype rules, not adopted City standards.</p>
-    <h3>Comparing benefits and burdens</h3><p>The Combined view groups hexagons or census tracts by their benefit and burden scores. Each breakpoint starts at the median of the available scores for the displayed geography and current settings. A score at or above its breakpoint is high. The legend counts locations with both scores and lists the remaining locations as missing.</p><p>Move either breakpoint on the 0–100 score scale to explore a different split. A custom breakpoint stays fixed when you change settings. “Reset to medians” restores both medians for the current settings. Hexagon groups use benefits at the routing origin. Tract groups use the resident-weighted benefit and burden means, each with its own coverage. The location profile also reports benefit minimums and component burden flags at the selected point.</p>
-    <p>Turn on “Show threshold flags” to outline hexagons with a confirmed benefit minimum miss or at least two high burden components. Select a hexagon to see which rules it triggers. A confirmed flag can appear even when another component is missing. The score sliders change the fill colors independently of these flags.</p>
+    <h3>Comparing benefits and burdens</h3>
+    <p><strong>Map colors</strong> group hexagons or census tracts by their benefit and burden scores. Each color cutoff starts at the median of the available scores for that geography and the current settings. A score at or above the cutoff is high. Gray means one or both scores are missing.</p>
+    <p>Open “Adjust color cutoffs” to move either cutoff on the 0–100 scale. Custom cutoffs stay fixed when you change settings. “Reset to medians” restores both medians for the current settings. The sliders change the color groups without changing scores or review flags.</p>
+    <p><strong>Review flags</strong> identify hexagons that miss a benefit minimum or have at least two high burden indicators. Even a hexagon with high benefits and low burdens can miss a minimum. A confirmed flag can appear when another measure is missing. Use flags to investigate conditions at a site. They do not determine eligibility.</p>
+    <p>Turn on “Show dashed outlines” to see flagged hexagons. The location profile explains the flags even when outlines are hidden. The map uses the school at the hexagon’s routing origin. The benefit details for a selected point use its assigned school, which may differ. Tract colors use resident-weighted averages, with separate coverage for benefits and burdens. Review flags apply only to hexagons.</p>
     <h3>Combined benefits rules</h3><p>Both destinations and jobs use 15 minutes driving or 45 minutes by transit and walking. Job access earns linear credit up to 250,000 jobs by driving or 50,000 by transit and walking. The minimum is half the target for each mode. Education uses economically disadvantaged growth, with full credit at 70 and a minimum of 50. Published scores from small samples are flagged and retained.</p>
     <p><strong>All destinations</strong> gives 50% of the benefit score to destinations and 50% to jobs. The destination minimum is six of nine types, including groceries. Each type counts equally. Reaching all nine earns full destination credit.</p>
     <p>Families with children need access to at least four of five destination types, including groceries. The other four are childcare, parks, libraries and urgent care/clinics. Each type earns 20 destination points. Full credit requires all five.</p><p>Single adults need three of four types, older adults need five of six and adult PSH needs two of three. All three adult profiles include groceries, pharmacies and urgent care/clinics. Older adults also use senior centers, libraries and parks. Single adults use community/social/recreation centers. Each profile requires groceries and awards full credit for reaching every type. Family weights are equal thirds. Older adults and adult PSH use 75% destinations / 25% jobs; single adults use 40% / 60%. Adult PSH is provisional and excludes education; family-serving PSH needs an education assessment.</p><p>Custom weights are normalized to 100%; they cannot remove required domains or minimums. Missing required input withholds the combined score, even with zero weight. Driving and transit assessments remain separate. Hexagon map scores use school assignments at routing origins; address profiles use the selected point. Tract scores average complete origin scores with resident overlap weights and report the resident shares meeting, falling below, and missing minimum assessments. Unknown population and uncovered areas are excluded and disclosed.</p>

@@ -27,10 +27,10 @@
     const doc = frame.contentDocument;
     const byId = id => doc.getElementById(id);
     const legend = byId('legend-title');
-    if (legend.textContent !== 'Hexagons by score') {
+    if (legend.textContent !== 'Map colors') {
       await new Promise(resolve => {
         const observer = new MutationObserver(() => {
-          if (legend.textContent === 'Hexagons by score') {
+          if (legend.textContent === 'Map colors') {
             observer.disconnect();
             resolve();
           }
@@ -102,16 +102,24 @@
       check(edges.length === count && new Set(edges).size === count, 'Expected ' + count + ' distinct edges, got ' + edges.length);
     }
     check(!flags.checked && outlines().length === 0, 'Flags must start off');
+    const settings = byId('color-settings');
+    check(!settings.open && byId('legend-rule').innerText.includes('41.71') &&
+          byId('legend-rule').innerText.includes('34.56'), 'Median cutoffs must be visible when sliders are collapsed');
+    check(byId('threshold-control').innerText.includes('benefit minimum') &&
+          byId('flag-total').innerText.includes('889 hexagons'), 'Explain review flags even with outlines off');
     const fills = paths().map(p => p.getAttribute('fill'));
     flags.click();
     checkOutlines(3314, '#29222f');
-    check(byId('legend').textContent.includes('889 hexagons with threshold flags'), 'Expected 889 flagged cells');
+    check(byId('flag-total').textContent.includes('889 hexagons'), 'Expected 889 flagged cells');
     const marked = outlines()[0].getAttribute('d');
     check(paths().every((p, i) => p.getAttribute('fill') === fills[i]), 'Flags changed score fills');
     const cut = byId('benefit-cut');
+    settings.querySelector('summary').click();
+    check(cut.getClientRects().length && flags.getClientRects().length, 'Expected sliders and separate outline control');
     cut.value = '100';
     cut.dispatchEvent(new Event('input'));
     checkComparisonFills();
+    check(paths().some((p, i) => p.getAttribute('fill') !== fills[i]), 'Color cutoff did not update score fills');
     check(outlines()[0].getAttribute('d') === marked, 'Score slider changed the flag layer');
     byId('reset-cuts').click();
     check(byId('burden-controls').hidden, 'Burden selector visible on the combined view');
@@ -158,7 +166,7 @@
     byId('travel-mode').value = 'drive';
     byId('travel-mode').dispatchEvent(new Event('change'));
     checkOutlines(2816, '#29222f');
-    check(byId('legend').textContent.includes('715 hexagons with threshold flags'), 'Travel mode did not update outlines');
+    check(byId('flag-total').textContent.includes('715 hexagons'), 'Travel mode did not update outlines');
     byId('travel-mode').value = 'walk_transit';
     byId('travel-mode').dispatchEvent(new Event('change'));
     doc.querySelector('[data-example="1"]').click();
@@ -167,14 +175,80 @@
     check(paneStyle('routes').display === 'none', 'Overview labels overlap street names');
     check(paneStyle('region').display === 'none', 'County context should recede at address zoom');
     check(paneStyle('reference').display === 'none' && pane('tile').querySelector('img.leaflet-tile'), 'Expected street tiles at address zoom');
-    check(pane('selection').querySelector('path'), 'Selected area should appear above road labels');
-    const reasons = [...doc.querySelectorAll('#score-comparison .threshold-reasons li')].map(li => li.textContent);
-    check(reasons.length === 2 && reasons[0].includes('Jobs') && reasons[1].includes('Sidewalk gaps'), 'Expected both rule explanations for South Austin');
+    const selection = pane('selection').querySelector('path.selected-hex');
+    check(selection && frame.contentWindow.getComputedStyle(selection).transform !== 'none', 'Inset the selection so review dashes stay visible');
+    const review = () => doc.querySelector('#score-comparison .review-summary');
+    const reasons = [...review().querySelectorAll('li')].map(li => li.innerText);
+    check(reasons.length === 2 && reasons[0].includes('9,171 jobs') && reasons[0].includes('25,000') &&
+          reasons[1].includes('Sidewalk gaps') && reasons[1].includes('crashes'), 'Expected both rule explanations for South Austin');
+    const explanation = review().innerText;
+    check(explanation.includes('missing'), 'Disclose incomplete data alongside known review flags');
+    flags.click();
+    check(!outlines().length && frame.contentWindow.getComputedStyle(selection).transform === 'none', 'Selection still inset with outlines off');
+    check(review().getClientRects().length && review().innerText === explanation, 'Hiding outlines changed the visible review reasons');
+    const burdenCut = byId('burden-cut');
+    burdenCut.value = '100';
+    burdenCut.dispatchEvent(new Event('input'));
+    check(byId('score-comparison').innerText.includes('Low · cutoff 100') &&
+          review().innerText === explanation, 'Cutoff must update the comparison without changing flags');
+    byId('reset-cuts').click();
+    settings.querySelector('summary').click();
+    flags.click();
+    check(review().innerText === explanation, 'Resetting cutoffs or showing outlines changed the review reasons');
+    for (const selector of ['.combined-score:not(.burden-score)', '.burden-score']) {
+      const score = byId('profile').querySelector(selector);
+      const details = score.closest('details');
+      check(!details.open, 'Combined view should initially collapse component details');
+      details.querySelector('summary').click();
+      check(details.open && score.getClientRects().length, 'Component details did not expand');
+    }
+    const closed = [...byId('profile').querySelectorAll('details:not([open])')];
+    frame.contentWindow.dispatchEvent(new Event('beforeprint'));
+    check(!byId('profile').querySelector('details:not([open])'), 'Printed details missing');
+    frame.contentWindow.dispatchEvent(new Event('afterprint'));
+    check(closed.every(d=>!d.open) && byId('profile').querySelectorAll('details[open]').length===2,
+          'Printing did not restore the previous details');
+
+    // Two addresses in the same cell have different assigned schools.
+    // Use fixed locator matches so the test runs offline.
+    const originalFetch = frame.contentWindow.fetch;
+    try {
+      const candidates = [
+        {address:'Origin school', location:{x:-97.6805783, y:30.2872791}},
+        {address:'Other school', location:{x:-97.6808391, y:30.2913904}}
+      ];
+      frame.contentWindow.fetch = async () => Response.json({candidates});
+      for (const candidate of candidates) {
+        byId('address').value = candidate.address;
+        await new Promise(resolve=>{
+          const observer = new MutationObserver(()=>{
+            if (byId('search').disabled) return;
+            observer.disconnect();
+            resolve();
+          });
+          observer.observe(byId('search'),{attributes:true,attributeFilter:['disabled']});
+          byId('search').click();
+        });
+        const match = [...byId('results').querySelectorAll('button')].find(b=>b.textContent===candidate.address);
+        check(match, 'Missing test address');
+        match.click();
+        check(byId('score-comparison').dataset.id==='88489e352bfffff' &&
+              byId('score-comparison').innerText.includes('High benefits / low burdens') &&
+              review().innerText.includes('46') && review().innerText.includes('50'), 'School flag must use the routing origin');
+        const different = candidate === candidates[1];
+        check(byId('profile').innerText.includes('BLANTON EL') === different, 'Unexpected school assignment notice');
+        check(byId('profile').querySelector('.minimum-status').textContent ===
+              (different?'Meets all minimums':'Below minimum'), 'Benefit details must use the selected address');
+      }
+    } finally {
+      frame.contentWindow.fetch = originalFetch;
+    }
     byId('clear').click();
     byId('reset-view').click();
     for (const view of ['combined', 'benefits', 'burdens', 'combined']) {
       byId(view).click();
       check(byId('benefit-controls').hidden === (view !== 'benefits'), 'Benefit selector on wrong map');
+      check(!!flags.getClientRects().length === (view === 'combined'), 'Review flag control on wrong map');
       if (view === 'burdens') checkBurdenMeasures(false);
       if (view === 'combined') checkOutlines(3314, '#29222f');
       if (view === 'benefits') {
@@ -200,6 +274,8 @@
       checkOverview();
       check(tracts.every(path => opacity(path) > 0 && opacity(path) <= overviewOpacity), view + ': incorrect tract fills');
       if (view === 'combined') {
+        check(!byId('threshold-control').getClientRects().length && settings.getClientRects().length,
+              'Tracts should have color cutoffs only');
         const fills = new Set(tracts.map(path => path.getAttribute('fill')));
         check([...groupColors].every(color => fills.has(color)), 'Missing comparison group colors');
       }
@@ -267,7 +343,8 @@
     checkComparisonFills();
     check(byId('map-count').textContent.includes('874 of 1,029'), 'All destinations combined map');
     toggle.click();
-    check(legend.textContent === 'Tracts by score' && !byId('benefit-cut').disabled, 'All destinations tract scores');
+    check(legend.textContent === 'Map colors' && byId('map-count').textContent.includes('tracts') &&
+          !byId('benefit-cut').disabled, 'All destinations tract scores');
     toggle.click();
     byId('benefits').click();
     choose('basket', 'families');

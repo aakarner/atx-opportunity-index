@@ -32,7 +32,7 @@ cached sources. See
 
 - **Benefits.** The All destinations profile weights destinations and jobs equally and requires at least six of nine destination types, including groceries. Four household profiles use their own destination lists and weights. Only Families with children includes assigned elementary-school growth. The map shows the weighted score and minimum status for each travel mode. [Benefit methods](docs/benefits.md)
 - **Burdens.** Heat contributes one third of the score. [Industrial air pollution (EPA RSEI)](scripts/air/README.md), near-road traffic, fatal and serious-injury crashes, and sidewalk gaps on major streets each contribute one sixth. At least two high components flag a hexagon for overall high burden. Tract profiles show resident-weighted scores and the share of residents in flagged hexagons. [Burden methods](docs/burdens.md)
-- **Combined.** Compare hexagon or tract benefit and burden scores using four high/low groups. Each score has its own adjustable breakpoint, initially set at its median.
+- **Combined.** Map colors compare benefit and burden scores against adjustable cutoffs that start at the medians. Review flags identify missed benefit minimums or at least two high burden indicators in a hexagon. Changing color cutoffs leaves the flags unchanged.
 - **Context.** The tract component report includes demographics, housing, displacement, and three editable example sites. The examples illustrate how to interpret the data.
 
 ## Repository layout
