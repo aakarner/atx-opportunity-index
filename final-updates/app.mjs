@@ -1,6 +1,6 @@
 import {indexBurdens,assessBurden,burdenStyle,burdenFlagged,burdenColor,burdenLegend,burdenComponentLabels,burdenProfile,tractBurdenValue,tractBurdenLegend,tractBurdenProfile} from './combined-burdens.mjs?v=04d13e0767ce';
 import {medianScore,scoreGroup,scoreGroups,thresholdFlags} from './score-comparison.mjs?v=a8f518d1e6f3';
-import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,domainLabels,benefitMeasures,componentAssessment,componentRule} from './combined-benefits.mjs?v=77fc4fbe3e5c';
+import {columnRows,assessBenefits,aggregateTract,normalizedWeights,requiredDomains,combinedStyle,combinedProfile,tractCombinedProfile,statusLabels,statusColors,jobRule,benefitMeasures,componentAssessment,componentRule} from './combined-benefits.mjs?v=77fc4fbe3e5c';
 import {finite, locate, indexHexEdges, flaggedEdges, candidates, escapeHTML as esc} from './logic.mjs?v=c59f45a06a6d';
 import {profileLabels, modeLabels, records, basketColor, palette, differenceColors, benefitProfile, schoolAssignment} from './benefits.mjs?v=1a482a992898';
 let benefitData, schools, benefitHex, benefitTracts, benefitSeries, refreshProfile;
@@ -53,29 +53,58 @@ function refreshComponent(){
  }
 }
 
-function status(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error);}
+function status(text,error=false,routine=false){
+ const message=$('status');
+ message.textContent=text;
+ message.classList.toggle('routine',routine);
+ message.classList.toggle('error',error);
+}
 function clearSelection(){refreshProfile=null;selected?.clearLayers();$('profile').innerHTML=emptyProfile;}
 function cancelSearch(){searchSequence++;controller?.abort();controller=null;$('search').disabled=false;$('results').replaceChildren();}
 function profileFrame(title,subtitle,body){$('profile').innerHTML=`<button class="close-profile" aria-label="Close location profile">×</button><span class="eyebrow">${esc(subtitle)}</span><h2>${esc(title)}</h2>${body}`;$('profile').querySelector('.close-profile').addEventListener('click',clearSelection);}
+function schoolDiffers(school,origin){
+ return school && origin && (school.campus_id!==origin.campus_id || school.status!==origin.status);
+}
+function missedMinimumText(key,domain){
+ const spec=combinedData.spec;
+ if(key==='education')return `Growth at the mapped school is ${fmt(domain.value)}. The minimum is ${fmt(spec.education.minimum_growth)}.`;
+ if(key==='jobs'){
+   const rule=jobRule(jobScenario(),spec);
+   return `${domain.detail}. The minimum is ${fmt(rule.full_credit_jobs*spec.jobs.minimum_fraction)}.`;
+ }
+ return `${domain.detail}. ${domain.minimum} required.`;
+}
 function thresholdProfile(id){
  const {missedMinimums,highBurdens}=flagsFor(id);
- const reasons=[];
- if(missedMinimums.length)reasons.push(['Benefit minimum missed',missedMinimums.map(k=>domainLabels[k])]);
- if(highBurdens.length)reasons.push(['Overall high burden',highBurdens.map(k=>burdenComponentLabels[k])]);
- return '<h4>Hexagon threshold flags</h4>'+(reasons.length
-   ? '<ul class="threshold-reasons">'+reasons.map(([label,components])=>`<li><strong>${label}</strong><br>${esc(components.join(' · '))}</li>`).join('')+'</ul>'
-   : '<p class="small">No confirmed threshold flags.</p>');
+ const benefit=assessments.get(id),burden=burdenAssessments.get(id);
+ const reasons=missedMinimums.map(key=>
+   `<li><strong>${benefitMeasures[key]} below minimum</strong><br>${esc(missedMinimumText(key,benefit.domains[key]))}</li>`);
+ if(highBurdens.length){
+   const names=highBurdens.map(k=>burdenComponentLabels[k]).join(' · ');
+   reasons.push(`<li><strong>${highBurdens.length} high burden indicators</strong><br>${esc(names)}</li>`);
+ }
+ const incomplete=benefit.missing.length || burden.missing.length;
+ return `<section class="review-summary"><h4 class="eyebrow">Review flags</h4>
+   ${reasons.length?`<ul class="threshold-reasons">${reasons.join('')}</ul>`:'No confirmed review flags.'}
+   ${burden.high.length===1?`<p class="small">One high indicator (${esc(burdenComponentLabels[burden.high[0]])}). A burden flag requires at least two.</p>`:''}
+   ${incomplete?'<p class="small">Some measures are missing. Only confirmed flags are shown.</p>':''}</section>`;
 }
 function comparisonProfile(id){
- const tract=tractCoverage.has(id),unit=tract?'tract':'hexagon';
- const group=scoreGroups[groupFor(id)];
- const rule=group===scoreGroups.incomplete?'Both scores are required to classify this '+unit+'.':
-   `High starts at ${fmt(breakpoint('benefit'),2)} for benefits and ${fmt(breakpoint('burden'),2)} for burdens. Values shown are rounded.`;
- return `<div class="metric-label">Mapped ${unit} · benefits and burdens</div>
- <h3 class="comparison-result"><span class="swatch" style="background:${group.color}"></span>${group.label}</h3>
- <dl class="components"><div><dt>${tract?'Tract mean benefit score':'Origin benefit score'}</dt><dd>${fmt(benefitFor(id),2)}</dd></div>
- <div><dt>${tract?'Tract mean burden score':'Burden score'}</dt><dd>${fmt(burdenFor(id),2)}</dd></div></dl>
- <p class="small">${rule}</p>${tract?'':thresholdProfile(id)}`;
+ const tract=tractCoverage.has(id),group=scoreGroups[groupFor(id)];
+ function scoreRow(label,value,cut){
+   let note='';
+   if(finite(value)&&finite(cut)){
+     note=value!==cut && fmt(value,2)===fmt(cut,2)
+       ? (value<cut?'Low · just below cutoff':'High · just above cutoff')
+       : `${value>=cut?'High':'Low'} · cutoff ${fmt(cut,2)}`;
+   }
+   return `<div><dt>${label}</dt><dd>${fmt(value,2)}</dd><dd>${note}</dd></div>`;
+ }
+ return `<div class="eyebrow">Map color · ${tract?'Tract mean':'Hexagon'}</div>
+   <h3 class="comparison-result"><svg width="20" height="22" viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1L22 7V19L12 25L2 19V7Z" fill="${group.color}"/></svg>${group.label}</h3>
+   <dl class="score-lines">${scoreRow('Benefits',benefitFor(id),breakpoint('benefit'))}
+   ${scoreRow('Burdens',burdenFor(id),breakpoint('burden'))}</dl>
+   ${tract?'<p class="small">Review flags apply to individual hexagons.</p>':thresholdProfile(id)}`;
 }
 function componentProfile(id,isHex,school){
  const {measure,mode}=selection;
@@ -93,7 +122,7 @@ function componentProfile(id,isHex,school){
  let detail=`<p>${esc(domain.detail)}</p><p class="small">${modeLabels[mode]}${time} · ${esc(domain.minimum)}</p>`;
  if(measure==='education'){
    const origin=originSchools.get(id);
-   const changed=school && (school.campus_id!==origin.campus_id || school.status!==origin.status);
+   const changed=schoolDiffers(school,origin);
    detail=`<p><strong>${esc(origin.campus_name||origin.status)}</strong>${origin.district_name?' · '+esc(origin.district_name):''}</p>
      <p class="small">${finite(domain.value)?'Growth for economically disadvantaged students was '+fmt(domain.value):esc(origin.campus_name?origin.status:'Growth unavailable')}.</p>
      <p class="small">${esc(domain.minimum)}</p>
@@ -115,27 +144,51 @@ function values(row,isHex,point=null,comparisonId=row?.id){
  const accessDetail=`<details><summary>${selection.profile==='families'?'Destinations, jobs and school details':'Destination and job details'}</summary>${access}</details>`;
  const benefits=componentHex?componentProfile(row?.id,isHex,school)+combinedDetail+accessDetail:
    exploringDestinations()?access+combinedDetail:score+accessDetail;
- const comparison=dimension==='combined'&&comparisonId?`<section class="metric-block" id="score-comparison" data-id="${esc(comparisonId)}">${comparisonProfile(comparisonId)}</section>`:'';
- return `${comparison}${dimension==='burdens'?burden+'<details><summary>Benefits at this location</summary>'+benefits+'</details>':benefits+burden}
+ let body;
+ if(dimension==='combined' && comparisonId){
+   const comparison=`<section class="metric-block" id="score-comparison" data-id="${esc(comparisonId)}">${comparisonProfile(comparisonId)}</section>`;
+   const origin=originSchools.get(row?.id);
+   const changed=schoolDiffers(school,origin);
+   const schoolNote=changed?`<p class="notice">The hexagon uses ${esc(origin.campus_name||origin.status)}. The selected point uses ${esc(school.campus_name||school.status)}. See the benefit details for this point.</p>`:'';
+   const label=isHex?'at the selected point':'for this tract';
+   body=`${comparison}${schoolNote}<details><summary>Benefit details ${label}</summary>${benefits}</details><details><summary>Burden details ${isHex?'for this hexagon':'for this tract'}</summary>${burden}</details>`;
+ }else if(dimension==='burdens'){
+   body=burden+'<details><summary>Benefits at this location</summary>'+benefits+'</details>';
+ }else body=benefits+burden;
+ return `${body}
  <details><summary>Additional source context</summary><dl class="components"><div><dt>Cancer-weighted concentration</dt><dd>${fmt(row?.rsei_cancer,1)}</dd></div><div><dt>Noncancer-weighted concentration</dt><dd>${fmt(row?.rsei_noncancer,1)}</dd></div><div><dt>RSEI model coverage</dt><dd>${finite(row?.rsei_coverage)?fmt(row.rsei_coverage*100,1)+'%':'Unavailable'}</dd></div></dl><p>Cancer and noncancer measures are separate diagnostics; do not add them to the total. No health or safety determination is made.</p><p>Access method: ${esc(row?.access_method||'Unavailable')}. RSEI: area-weighted ${isHex?'full hexagon':'city-clipped tract'} mean from the native EPA grid.</p><p>2023 jobs · June 2026 routing/transit snapshot · July 13 morning departures · 2022 RSEI v2.3.12. Values are rounded for display; flags use full precision.</p></details><button class="print">Print location profile</button>`;
 }
 function enablePrint(){ $('profile').querySelector('.print')?.addEventListener('click',()=>window.print());}
+// Print the full assessment, then restore the reader's expanded sections.
+window.addEventListener('beforeprint',()=>{
+ for(const section of document.querySelectorAll('.is-combined #profile details:not([open])')){
+   section.dataset.printOnly='';
+   section.open=true;
+ }
+});
+window.addEventListener('afterprint',()=>{
+ for(const section of document.querySelectorAll('#profile details[data-print-only]')){
+   section.open=false;
+   delete section.dataset.printOnly;
+ }
+});
 function showHex(lon,lat,label,zoom=true,matchType=''){
  clearSelection();document.querySelector('.examples').open=false;document.querySelector('.explorer').scrollTop=0;const result=locate(lon,lat,city,tracts,hexes,h3);
- const boundary=h3.cellToBoundary(result.id);L.polygon(boundary,{pane:'selection',color:'#243f50',weight:3,fillOpacity:.08,dashArray:result.row?null:'6 5',interactive:false}).addTo(selected);
+ const boundary=h3.cellToBoundary(result.id);L.polygon(boundary,{pane:'selection',className:'selected-hex',color:'#243f50',weight:3,fillOpacity:.08,dashArray:result.row?null:'6 5',interactive:false}).addTo(selected);
  L.marker([lat,lon],{icon:L.divIcon({className:'',html:'<div class="selected-pin"></div>',iconSize:[14,14],iconAnchor:[7,7]}),interactive:false,keyboard:false}).addTo(selected);
  let note=!result.inCity?'Outside the Austin study boundary. No project flags are assigned.':!result.row?'No access origin is available for this hexagon. Component values and flags are unavailable.':null;
  refreshProfile=()=>{
    const comparisonId=($('hex-mode').checked?result.row?.id:result.tract?.id)??null;
-   profileFrame(label,'Hexagon profile',`<p class="id">H8 · ${esc(result.id)}</p><p class="small">${lat.toFixed(6)}, ${lon.toFixed(6)}${matchType?' · Locator match: '+esc(matchType):''}</p><p class="small">${result.tract?'Tract '+esc(result.tract.id)+' · approximate boundary lookup':result.inCity?'Tract context unavailable near boundary':'Outside study area'}</p>${note?`<p class="notice">${note}</p>`:''}${values(result.row,true,result.inCity?[lon,lat]:null,comparisonId)}<p class="small">Access describes the containing hexagon. Elementary assignment uses the selected point; map scores use each hexagon’s origin, so school-boundary locations may differ. Selected cell is outlined in dark blue.</p>`);
+   const coords=`<p class="small">${lat.toFixed(6)}, ${lon.toFixed(6)}${matchType?' · Locator match: '+esc(matchType):''}</p><p class="small">${result.tract?'Tract '+esc(result.tract.id)+' · approximate boundary lookup':result.inCity?'Tract context unavailable near boundary':'Outside study area'}</p>`;
+   profileFrame(label,'Hexagon profile',`<p class="id">H8 · ${esc(result.id)}</p>${dimension==='combined'?'':coords}${note?`<p class="notice">${note}</p>`:''}${values(result.row,true,result.inCity?[lon,lat]:null,comparisonId)}${dimension==='combined'?coords:''}<p class="small">Access describes the containing hexagon. Elementary assignment uses the selected point; map scores use each hexagon’s origin, so school-boundary locations may differ. Selected cell is outlined in dark blue.</p>`);
    enablePrint();
  };
- refreshProfile();status(note||'Hexagon selected. The profile shows its component values and flags.',!!note);
+ refreshProfile();$('profile').scrollTop=0;status(note||'Hexagon selected. The profile shows its component values and flags.',!!note,!note);
  if(zoom)map.setView([lat,lon],15,{animate:false});
  if(window.innerWidth<=1000)$('profile').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function showTract(feature,latlng){
- clearSelection();cancelSearch();status('Tract selected. Search an address for its hexagon profile.');const p=feature.properties;L.geoJSON(feature,{pane:'selection',style:{color:'#243f50',weight:3,fillOpacity:.04},interactive:false}).addTo(selected);
+ clearSelection();cancelSearch();status('Tract selected. Search an address for its hexagon profile.',false,true);const p=feature.properties;L.geoJSON(feature,{pane:'selection',style:{color:'#243f50',weight:3,fillOpacity:.04},interactive:false}).addTo(selected);
  profileFrame('Tract '+p.id,'Tract profile',`${values(p,false)}${p.access_method.includes('fallback')?'<p class="notice">Access uses a fallback aggregation method for this tract. See component detail.</p>':''}<p class="small">Values can vary within the city-clipped tract.</p><button id="inspect-point">Inspect hexagon at this point</button>`);
  refreshProfile=()=>showTract(feature,latlng);
  $('inspect-point').addEventListener('click',()=>showHex(latlng.lng,latlng.lat,'Selected map location',false));enablePrint();
@@ -179,10 +232,12 @@ function renderComparison(){
  $('comparison-legend').innerHTML=`<table aria-label="${isHex?'Hexagons':'Tracts'} by benefit and burden score"><thead><tr><td></td><th scope="col">Low benefits</th><th scope="col">High benefits</th></tr></thead>
    <tbody><tr><th scope="row">High burdens</th>${cell('lowHigh')}${cell('highHigh')}</tr>
    <tr><th scope="row">Low burdens</th>${cell('lowLow')}${cell('highLow')}</tr></tbody></table>
-   <div class="legend-row"><span class="swatch" style="background:${scoreGroups.incomplete.color}"></span>Missing score · ${fmt(counts.incomplete)}</div>`;
- $('legend-rule').textContent=medians.benefit===null?'A benefit score requires a positive weight for at least one applicable domain.':
-   `Each slider starts at the median across ${units} with an available score. Scores at or above the breakpoint are high.`;
- $('map-count').textContent=`${fmt(geography.size-counts.incomplete)} of ${fmt(geography.size)} ${units} have both scores.`+(isHex?'':' Each tract mean uses the residents with data for that score.');
+   <div class="legend-row"><span class="swatch" style="background:${scoreGroups.incomplete.color}"></span>${fmt(counts.incomplete)} ${units} missing one or both scores</div>`;
+ const bothMedians=customCuts.benefit===null && customCuts.burden===null;
+ $('legend-rule').textContent=medians.benefit===null?'Enter at least one positive weight to see scores.':
+   `High starts at ${fmt(breakpoint('benefit'),2)} for benefits and ${fmt(breakpoint('burden'),2)} for burdens.${bothMedians?' Both cutoffs are medians.':''}`;
+ $('map-count').textContent=`${fmt(geography.size-counts.incomplete)} of ${fmt(geography.size)} ${units} have both scores.`+
+   (isHex?'':' Tract scores are resident-weighted averages. Switch to hexagons to see review flags.');
 }
 function applyBreakpoints(){
  renderComparison();
@@ -231,24 +286,27 @@ function renderComponentLegend(isHex){
    `${available} of ${results.length} tracts have a score for this component.`;
 }
 function renderOutlines(isHex){
- const compare=dimension==='combined';
- if(!isHex || exploringDestinations() || (compare && !$('threshold-flags').checked)){
+ if(!isHex || exploringDestinations()){
    thresholdLayer.remove();
    return;
  }
  const {color,flagged}=outlineRules[dimension];
  const flaggedIds=new Set([...hexes.keys()].filter(flagged));
- thresholdLayer.setLatLngs(flaggedEdges(hexEdges,flaggedIds)).setStyle({color}).addTo(map);
- if(compare){
-   $('legend').insertAdjacentHTML('beforeend',`<div class="legend-row"><span class="swatch threshold-swatch" aria-hidden="true"></span>${fmt(flaggedIds.size)} hexagons with threshold flags</div>
-     <p class="small">A dashed outline marks a missed benefit minimum, at least two high burden components, or both. Select a hexagon for details.</p>`);
+ if(dimension==='combined'){
+   $('flag-total').textContent=`(${fmt(flaggedIds.size)} hexagons)`;
+   if(!$('threshold-flags').checked){
+     thresholdLayer.remove();
+     return;
+   }
  }
+ thresholdLayer.setLatLngs(flaggedEdges(hexEdges,flaggedIds)).setStyle({color}).addTo(map);
 }
 function renderMap(){
  const benefit=dimension==='benefits',burden=dimension==='burdens',compare=dimension==='combined';
  renderBenefitControls();
  refreshComponent();
  $('burden-controls').hidden=!burden;
+ document.querySelector('main').classList.toggle('is-combined',compare);
  $('comparison-controls').hidden=!compare;
  $('comparison-legend').hidden=!compare;
  const isHex=$('hex-mode').checked;
@@ -256,7 +314,7 @@ function renderMap(){
  $('map-help').textContent=isHex?'Click a hexagon for its assessment. Turn off hexagons to inspect tract population summaries.':'Click a tract for its population summary. Address searches show the containing hexagon.';
  for(const view of mapViews)$(view).setAttribute('aria-pressed',String(dimension===view));
  if(compare){
-   $('legend-title').textContent=isHex?'Hexagons by score':'Tracts by score';
+   $('legend-title').textContent='Map colors';
    $('legend').replaceChildren();
    renderComparison();
  }else if(burden){
@@ -435,17 +493,17 @@ async function init(){
   map.on('zoomend',updateMapScale);
   reset();$('reset-view').addEventListener('click',reset);
   map.on('click',e=>{if($('hex-mode').checked)showHex(e.latlng.lng,e.latlng.lat,'Selected map location',false);});
-  for(const view of mapViews)$(view).addEventListener('click',()=>{dimension=view;renderMap();refreshProfile?.();});
+  for(const view of mapViews)$(view).addEventListener('click',()=>{dimension=view;renderMap();refreshProfile?.();$('profile').scrollTop=0;});
   for(const axis of ['benefit','burden'])$(axis+'-cut').addEventListener('input',e=>{
     customCuts[axis]=e.target.valueAsNumber;
     applyBreakpoints();
   });
   $('reset-cuts').addEventListener('click',()=>{customCuts.benefit=null;customCuts.burden=null;applyBreakpoints();});
-  $('threshold-flags').addEventListener('change',renderMap);
+  $('threshold-flags').addEventListener('change',()=>renderOutlines($('hex-mode').checked));
   $('burden-measure').addEventListener('change',e=>{burdenMeasure=e.target.value;renderMap();});
-  $('hex-mode').addEventListener('change',()=>{clearSelection();renderMap();status($('map-help').textContent);});
+  $('hex-mode').addEventListener('change',()=>{clearSelection();renderMap();status($('map-help').textContent,false,true);});
   $('search-form').addEventListener('submit',runSearch);$('address').addEventListener('input',()=>{cancelSearch();clearSelection();status('Enter an Austin address, then select a match.');});
-  $('clear').addEventListener('click',()=>{cancelSearch();clearSelection();$('address').value='';status('Selection cleared. Search an address or explore the map.');});
+  $('clear').addEventListener('click',()=>{cancelSearch();clearSelection();$('address').value='';status('Selection cleared. Search an address or explore the map.',false,true);});
   const examples=[[-97.883274,30.179630,'Southwest Austin example'],[-97.780280,30.167870,'South Austin example'],[-97.666740,30.310930,'East Austin example'],[-97.662190,30.249080,'Dog’s Head example']];
   document.querySelectorAll('[data-example]').forEach(b=>b.addEventListener('click',()=>{cancelSearch();$('address').value='';showHex(...examples[Number(b.dataset.example)]);}));
   $('traffic-source-note').textContent=`TxDOT extraction ${[].concat(metadata.traffic.extract_dates||[]).join(', ')}. The source does not specify the observation year of each traffic count.`;
@@ -456,7 +514,7 @@ async function init(){
   $('benefit-settings').disabled=false;
   $('benefit-measure').disabled=false;
   for(const b of document.querySelectorAll('.explorer button,.explorer input'))b.disabled=false;
-  status('Search an address, try an example, or click a hexagon.');
+  status('Search an address, try an example, or click a hexagon.',false,true);
  }catch(error){status('The map data could not be loaded. Reload the page to try again.',true);profileFrame('Map unavailable','Loading error',`<p>${esc(error.message)}</p><p>Serve this site over HTTP or use its GitHub Pages URL.</p>`);console.error(error);}
 }
 function setupBenefitControls(){
